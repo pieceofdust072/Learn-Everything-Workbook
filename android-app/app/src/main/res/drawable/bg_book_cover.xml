@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Outer page-edge stack layer 3 (furthest fore-edge) -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/book_page_edge_3" />
+            <corners
+                android:topRightRadius="10dp"
+                android:bottomRightRadius="10dp" />
+        </shape>
+    </item>
+    <!-- Fore-edge page stack layer 2 -->
+    <item
+        android:right="2.5dp"
+        android:top="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/book_page_edge_2" />
+            <corners
+                android:topRightRadius="9dp"
+                android:bottomRightRadius="9dp" />
+        </shape>
+    </item>
+    <!-- Fore-edge page stack layer 1 -->
+    <item
+        android:right="5dp"
+        android:top="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/book_page_edge_1" />
+            <corners
+                android:topRightRadius="8dp"
+                android:bottomRightRadius="8dp" />
+        </shape>
+    </item>
+    <!-- Tactile cotton book cover face -->
+    <item android:right="7dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/book_cover_bg"
+                android:endColor="@color/book_cover_bottom" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/book_cover_frame" />
+            <corners
+                android:topRightRadius="8dp"
+                android:bottomRightRadius="8dp" />
+        </shape>
+    </item>
+</layer-list>

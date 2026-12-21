@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="0"
+                android:startColor="@color/book_spine_primary_edge"
+                android:centerColor="@color/book_spine_primary"
+                android:endColor="@color/book_spine_primary" />
+            <corners
+                android:topLeftRadius="10dp"
+                android:bottomLeftRadius="10dp" />
+        </shape>
+    </item>
+    <!-- Subtle cloth highlight band along left spine curve -->
+    <item
+        android:left="3dp"
+        android:right="11dp"
+        android:top="1dp"
+        android:bottom="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/book_spine_highlight" />
+        </shape>
+    </item>
+    <!-- Debossed vertical hinge crease near right edge of spine -->
+    <item
+        android:left="15dp"
+        android:right="1dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/book_spine_crease" />
+        </shape>
+    </item>
+</layer-list>

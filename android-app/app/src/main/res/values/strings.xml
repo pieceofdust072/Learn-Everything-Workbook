@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">刷题本</string>
+    <string name="header_title">刷题本</string>
+    <string name="btn_sync_short">↻ 同步</string>
+    <string name="btn_sync_busy">同步中</string>
+    <string name="btn_settings_icon">⚙</string>
+    <string name="btn_import_short">导入 HTML</string>
+    <string name="settings_title">Tailscale 同步</string>
+    <string name="server_hint">http://100.x.x.x:8765</string>
+    <string name="btn_save_sync">保存并同步</string>
+    <string name="empty_title">空书架</string>
+    <string name="btn_back_icon">←</string>
+    <string name="btn_sync_icon">☁</string>
+    <string name="btn_sync_icon_busy">…</string>
+    <string name="btn_reload_icon">↻</string>
+    <string name="btn_fullscreen_icon">⛶</string>
+    <string name="btn_show_bar_icon">⌄</string>
+    <string name="delete_dialog_title">移除刷题本？</string>
+    <string name="delete_dialog_confirm">移除</string>
+    <string name="delete_dialog_cancel">取消</string>
+</resources>

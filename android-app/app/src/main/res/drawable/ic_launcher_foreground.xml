@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Archival notebook sheet -->
+    <path
+        android:fillColor="#FFFDF9"
+        android:pathData="M31,26 L73,26 C76.3,26 79,28.7 79,32 L79,76 C79,79.3 76.3,82 73,82 L31,82 C29.3,82 28,80.7 28,79 L28,29 C28,27.3 29.3,26 31,26 Z" />
+    <!-- Spine binding accent -->
+    <path
+        android:fillColor="#0E3F37"
+        android:pathData="M28,29 C28,27.3 29.3,26 31,26 L36,26 L36,82 L31,82 C29.3,82 28,80.7 28,79 Z" />
+    <!-- Signal ochre bookmark ribbon -->
+    <path
+        android:fillColor="#B45309"
+        android:pathData="M62,26 L71,26 L71,44 L66.5,40 L62,44 Z" />
+    <!-- Ruled lines -->
+    <path
+        android:fillColor="#C7BCA9"
+        android:pathData="M43,48 L69,48 L69,51 L43,51 Z" />
+    <path
+        android:fillColor="#C7BCA9"
+        android:pathData="M43,57 L69,57 L69,60 L43,60 Z" />
+    <path
+        android:fillColor="#145349"
+        android:pathData="M43,66 L61,66 L61,69 L43,69 Z" />
+</vector>

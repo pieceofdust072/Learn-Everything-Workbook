@@ -1,0 +1,35 @@
+# Local NJUPT course workbooks & study materials (framework-only repo; workbooks distributed via PWA / Releases)
+/analog-electronics/
+/signals-and-systems/
+/university-physics-2/
+/physics-experiment-2/
+/ee-experiment-a/
+
+# Safety nets for any user-created course folders (prevent committing raw PDFs or personal error logs)
+/*/materials/
+/*/error-log.md
+
+# Local workspace memory, generated PWA site & personal deploy workflow
+/.agents/memory/
+/pwa-site/
+/.github/workflows/deploy-pwa-pages.yml
+
+# Build outputs, local sync state, APKs & signing keys
+/dist/
+/sync_state/
+*.apk
+*.keystore
+*.jks
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# OS & editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.tmp

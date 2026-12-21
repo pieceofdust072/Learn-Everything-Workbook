@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.learneverything.workbook.BookAspectFrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/bookCoverRoot"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_hardcover_pine"
+    android:clickable="true"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:elevation="6dp"
+    android:focusable="true">
+
+    <!-- Authentic Book Hinge Groove (vertical debossed crease parallel to spine) -->
+    <View
+        android:layout_width="1.5dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="6dp"
+        android:background="#40000000" />
+
+    <View
+        android:layout_width="1dp"
+        android:layout_height="match_parent"
+        android:layout_marginStart="15.5dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginBottom="6dp"
+        android:background="#24FFFFFF" />
+
+    <!-- Subtle Gilded Top & Bottom Foil Rules on the Cloth Cover -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_gravity="top"
+        android:layout_marginStart="24dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginEnd="16dp"
+        android:background="#3DEAE4D7" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_gravity="bottom"
+        android:layout_marginStart="24dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="40dp"
+        android:background="#33EAE4D7" />
+
+    <!-- Book Cover Content Layer -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="22dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
+
+        <!-- Embossed Edition Eyebrow -->
+        <TextView
+            android:id="@+id/tvSubjectBadge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:letterSpacing="0.06"
+            android:maxLines="1"
+            android:textColor="#D9EFE8DC"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <!-- Pasted Ivory Cotton Bookplate Title Plaque -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="14dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_bookplate_label"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="12dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="14dp">
+
+            <TextView
+                android:id="@+id/tvBookTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="serif"
+                android:gravity="center"
+                android:lineSpacingMultiplier="1.26"
+                android:maxLines="3"
+                android:textColor="#221E18"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="28dp"
+                android:layout_height="1.5dp"
+                android:layout_marginTop="10dp"
+                android:background="#145349" />
+
+            <TextView
+                android:id="@+id/tvBookEdition"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:letterSpacing="0.08"
+                android:text="离线精装刷题本"
+                android:textColor="#6E6557"
+                android:textSize="10.5sp" />
+        </LinearLayout>
+
+        <!-- Bottom Foil Colophon -->
+        <TextView
+            android:id="@+id/tvBookStats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:letterSpacing="0.05"
+            android:maxLines="1"
+            android:textColor="#CCEFE8DC"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+</com.learneverything.workbook.BookAspectFrameLayout>

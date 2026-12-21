@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pine Green Archival Bookshelf & Book-Page Craft (Day) -->
+    <color name="paper_bg">#EDE5D6</color>
+    <color name="surface">#FBF8F1</color>
+    <color name="surface_soft">#F2EBDC</color>
+    <color name="border">#DCD2BF</color>
+    <color name="border_strong">#C5B79E</color>
+    <color name="ink">#221E18</color>
+    <color name="ink_muted">#6E6557</color>
+
+    <color name="primary">#145349</color>
+    <color name="primary_glow">#145349</color>
+    <color name="primary_pressed">#0E3E36</color>
+    <color name="primary_soft">#E3EFEA</color>
+    <color name="on_primary">#FBF8F1</color>
+
+    <color name="secondary">#A85A18</color>
+    <color name="secondary_soft">#F7EBDA</color>
+
+    <color name="done">#1D6B45</color>
+    <color name="done_soft">#E3F2EA</color>
+
+    <color name="danger">#B42318</color>
+    <color name="danger_soft">#FCEAE8</color>
+
+    <!-- Tactile Bookshelf & Hardcover Book Tokens (Day) -->
+    <color name="book_cover_bg">#FBF8F1</color>
+    <color name="book_cover_bottom">#F4EDE0</color>
+    <color name="book_cover_frame">#D8CEBB</color>
+    <color name="book_spine_primary">#145349</color>
+    <color name="book_spine_primary_edge">#0D3B34</color>
+    <color name="book_spine_ochre">#9C5418</color>
+    <color name="book_spine_ochre_edge">#743D10</color>
+    <color name="book_spine_highlight">#2EFBF8F1</color>
+    <color name="book_spine_crease">#24000000</color>
+    <color name="book_page_edge_1">#EFE7D6</color>
+    <color name="book_page_edge_2">#E2D6BF</color>
+    <color name="book_page_edge_3">#CBBBA0</color>
+
+    <color name="shelf_wood_top">#DFD1B8</color>
+    <color name="shelf_wood_face">#C9B696</color>
+    <color name="shelf_wood_edge">#AD9775</color>
+    <color name="shelf_shadow">#333A2D1B</color>
+    <color name="paper_grain_dot">#1A7B6D57</color>
+    <color name="lamp_glow_warm">#36FFF9EB</color>
+
+    <!-- Archival Stationery Tokens (Replaces Glassmorphism) -->
+    <color name="glass_card_top">#FBF8F1</color>
+    <color name="glass_card_bottom">#F4EDE0</color>
+    <color name="glass_rim_top">#FFFDF8</color>
+    <color name="glass_rim_mid">#DCD2BF</color>
+    <color name="glass_rim_bottom">#C5B79E</color>
+
+    <color name="glass_pill_top">#FBF8F1</color>
+    <color name="glass_pill_bottom">#F2EBDC</color>
+    <color name="glass_accent_fill">#145349</color>
+    <color name="glass_accent_rim">#0E3E36</color>
+    <color name="glass_ochre_fill">#F7EBDA</color>
+    <color name="glass_ochre_rim">#D5A978</color>
+
+    <color name="glass_topbar_fill">#FBF8F1</color>
+    <color name="glass_topbar_divider">#DCD2BF</color>
+    <color name="glass_dialog_fill">#FBF8F1</color>
+    <color name="glass_input_fill">#F2EBDC</color>
+    <color name="glass_toast_fill">#F2221E18</color>
+    <color name="glass_toast_text">#FBF8F1</color>
+    <color name="glass_ripple">#1F145349</color>
+
+    <!-- Kept for compatibility -->
+    <color name="ambient_orb_primary">#1A145349</color>
+    <color name="ambient_orb_jade">#142E9E89</color>
+    <color name="ambient_orb_ochre">#18A85A18</color>
+</resources>

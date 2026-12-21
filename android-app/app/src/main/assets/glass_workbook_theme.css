@@ -1,0 +1,275 @@
+/* === LEARN-EVERYTHING PINE GREEN ARCHIVAL BOOK-PAGE THEME (SHARED) === */
+html:root {
+  --bg: #ede5d6 !important;
+  --paper-dot: rgba(123, 109, 87, 0.14) !important;
+  --surface: #fbf8f1 !important;
+  --surface-soft: #f2ebdc !important;
+  --surface-elevated: #fffdf8 !important;
+  --text: #221e18 !important;
+  --muted: #6e6557 !important;
+  --accent: #145349 !important;
+  --accent-dark: #0e3e36 !important;
+  --accent-soft: #e3efea !important;
+  --done: #1d6b45 !important;
+  --done-soft: #e3f2ea !important;
+  --warn: #a85a18 !important;
+  --warn-soft: #f7ebda !important;
+  --danger: #b42318 !important;
+  --danger-soft: #fceae8 !important;
+  --info: #145349 !important;
+  --info-soft: #e3efea !important;
+  --border: #dcd2bf !important;
+  --border-strong: #c5b79e !important;
+  --page-edge-1: #efe7d6;
+  --page-edge-2: #e2d6bf;
+  --shadow: inset 0 1px 0 rgba(255, 253, 248, 0.92), 0 2px 0 #efe7d6, 0 4px 0 #e2d6bf, 0 7px 16px rgba(34, 30, 24, 0.08) !important;
+  --shadow-lg: inset 0 1px 0 rgba(255, 253, 248, 0.96), 0 10px 28px rgba(34, 30, 24, 0.14) !important;
+  --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif !important;
+  --font-sans: "OPPO Sans", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", -apple-system, BlinkMacSystemFont, sans-serif !important;
+  color-scheme: light;
+}
+
+html[data-theme="dark"] {
+  --bg: #121513 !important;
+  --paper-dot: rgba(234, 228, 215, 0.08) !important;
+  --surface: #1c211e !important;
+  --surface-soft: #242b27 !important;
+  --surface-elevated: #232a26 !important;
+  --text: #eae4d7 !important;
+  --muted: #989284 !important;
+  --accent: #2e9e89 !important;
+  --accent-dark: #52c9b2 !important;
+  --accent-soft: #1a332d !important;
+  --done: #3bb273 !important;
+  --done-soft: #183224 !important;
+  --warn: #d99438 !important;
+  --warn-soft: #332615 !important;
+  --danger: #eb6767 !important;
+  --danger-soft: #381e1e !important;
+  --info: #52c9b2 !important;
+  --info-soft: #1a332d !important;
+  --border: #2f3833 !important;
+  --border-strong: #414d46 !important;
+  --page-edge-1: #161a18;
+  --page-edge-2: #111513;
+  --shadow: inset 0 1px 0 rgba(234, 228, 215, 0.06), 0 2px 0 #161a18, 0 4px 0 #111513, 0 8px 20px rgba(0, 0, 0, 0.42) !important;
+  --shadow-lg: inset 0 1px 0 rgba(234, 228, 215, 0.08), 0 14px 36px rgba(0, 0, 0, 0.58) !important;
+  color-scheme: dark;
+}
+
+/* Archival Cotton Paper Canvas with Subtle Fiber Micro-Grain */
+html, body {
+  background-color: var(--bg) !important;
+  background-image:
+    radial-gradient(var(--paper-dot) 0.75px, transparent 0.75px),
+    radial-gradient(ellipse 72% 38% at 50% 0%, rgba(255, 249, 235, 0.36), transparent 74%) !important;
+  background-size: 18px 18px, 100% 100% !important;
+  background-attachment: scroll, fixed !important;
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"], html[data-theme="dark"] body {
+  background-color: #121513 !important;
+  background-image:
+    radial-gradient(var(--paper-dot) 0.75px, transparent 0.75px),
+    radial-gradient(ellipse 72% 38% at 50% 0%, rgba(217, 185, 130, 0.06), transparent 72%) !important;
+  background-size: 18px 18px, 100% 100% !important;
+}
+
+/* Editorial Book Chapter Header with Pine-Cloth Binding Strip */
+header {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-left: 4px solid var(--accent) !important;
+  border-top: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--shadow) !important;
+  padding: 16px 18px !important;
+  margin-bottom: 14px !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+header > .meta,
+header > .subtitle,
+header > p.sub {
+  display: none !important;
+}
+
+/* Inside native Android App: running header already displays the clean title */
+html.le-native-app header > h1 {
+  display: none !important;
+}
+
+html.le-native-app header {
+  padding: 12px 14px !important;
+  margin-top: 4px !important;
+}
+
+html.le-native-app .storage-warn {
+  display: none !important;
+}
+
+header h1 {
+  font-family: var(--font-serif) !important;
+  font-size: 1.28rem !important;
+  letter-spacing: -0.01em !important;
+  margin: 0 0 10px !important;
+  color: var(--text) !important;
+}
+
+/* Progress strip styled like a printed syllabus tracker */
+.progress-wrap {
+  background: var(--surface-soft) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 8px !important;
+  margin-top: 0 !important;
+  padding: 10px 12px !important;
+}
+
+.progress-track {
+  background: var(--border) !important;
+  height: 6px !important;
+  border-radius: 999px !important;
+}
+
+.progress-fill {
+  background: linear-gradient(90deg, var(--accent), var(--done)) !important;
+}
+
+/* Authentic Tactile Book-Page Cards & Drawers (Stacked Paper Edges) */
+.card,
+.drawer,
+.wrong-note-panel,
+.sync-panel,
+.mock-banner,
+.summary-box {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--shadow) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.card {
+  border-left: 3px solid var(--border-strong) !important;
+}
+
+.card.done {
+  border-left-color: var(--done) !important;
+}
+
+.card.wrong {
+  border-left-color: var(--warn) !important;
+}
+
+.card h2,
+.card h3,
+.q-title {
+  font-family: var(--font-serif) !important;
+}
+
+.drawer > summary {
+  background: transparent !important;
+  color: var(--text) !important;
+  font-family: var(--font-serif) !important;
+}
+
+/* Sticky tab & filter bars: matte archival paper strips */
+.tab-bar,
+.filter-bar {
+  background: var(--bg) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  padding: 7px 9px !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Crisp Stationery Buttons & Tabs */
+.action-btn,
+.tab-label,
+.filter-btn,
+.card-actions button,
+.card-actions .pill-btn,
+.ws-btn,
+.ws-print-btn,
+.video-link,
+.video-chip {
+  border-radius: 8px !important;
+  border: 1px solid var(--border-strong) !important;
+  background: var(--surface-soft) !important;
+  color: var(--text) !important;
+}
+
+.action-btn.primary,
+.filter-btn.active,
+#path-a:checked ~ .tab-bar label[for="path-a"],
+#path-b:checked ~ .tab-bar label[for="path-b"] {
+  background: var(--accent) !important;
+  border-color: var(--accent-dark) !important;
+  color: #fbf8f1 !important;
+}
+
+html[data-theme="dark"] .action-btn.primary,
+html[data-theme="dark"] .filter-btn.active,
+html[data-theme="dark"] #path-a:checked ~ .tab-bar label[for="path-a"],
+html[data-theme="dark"] #path-b:checked ~ .tab-bar label[for="path-b"] {
+  background: #1d5c50 !important;
+  border-color: #2e9e89 !important;
+  color: #f2efe7 !important;
+}
+
+.section-a,
+.section-b {
+  background: var(--accent-soft) !important;
+  color: var(--accent-dark) !important;
+  border-left: 3.5px solid var(--accent) !important;
+  border-radius: 8px !important;
+  font-family: var(--font-serif) !important;
+}
+
+/* Floating Stylus Studio Dock & Modals: Matte Archival Stationery */
+.studio-dock,
+.dock-popover,
+.focus-modal-shell {
+  background: var(--surface-elevated) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--shadow-lg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Keep schematic figures crisp on warm paper tint in dark mode (no blue glare) */
+html[data-theme="dark"] .pdf-fig,
+html[data-theme="dark"] .fig-box,
+html[data-theme="dark"] .ans-fig {
+  background: #f5f0e4 !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--border-strong) !important;
+  color: #221e18 !important;
+}
+
+html[data-theme="dark"] .pdf-fig figcaption {
+  color: #4b4338 !important;
+}
+
+/* Inputs & textareas */
+.sync-textarea,
+input[type="text"],
+input[type="search"],
+textarea {
+  background: var(--surface-soft) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 8px !important;
+}
+
+.sync-textarea:focus,
+input[type="text"]:focus,
+textarea:focus {
+  border-color: var(--accent) !important;
+  outline: none !important;
+}
