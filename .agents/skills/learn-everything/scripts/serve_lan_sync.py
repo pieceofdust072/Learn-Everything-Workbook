@@ -9,7 +9,8 @@ Endpoints:
   GET  /                         -> Human-friendly LAN sync dashboard & PC web bookshelf
   GET  /web/<id>.html            -> PC web workbook with injected LAN progress sync bar
   GET  /assets/lan-progress-sync.js -> Client script for PC web progress & ink sync
-  GET  /api/manifest.json        -> Dynamic JSON manifest with live SHA-256 hashes
+  GET  /runtime/<asset>          -> Shared hot-patch runtime assets (studio.js/css, theme css)
+  GET  /api/manifest.json        -> Dynamic JSON manifest with live SHA-256 & contentSha256 hashes
   GET  /files/<id>.html          -> Raw UTF-8 HTML workbook bytes (Cache-Control: no-store)
   GET  /api/state                -> Synced progress & ink summary for all workbooks
   GET  /api/state/<id>           -> Latest canonical state JSON for a workbook
@@ -114,6 +115,114 @@ RE_STORAGE_KEY = re.compile(
 )
 RE_DATA_QID = re.compile(r"""data-qid\s*=\s*['"]([^'"]+)['"]""")
 RE_TAGS = re.compile(r"<[^>]+>")
+
+STUDIO_CSS_START = "/* === LEARN-EVERYTHING STUDIO UI START === */"
+STUDIO_CSS_END = "/* === LEARN-EVERYTHING STUDIO UI END === */"
+STUDIO_JS_START = "<!-- === LEARN-EVERYTHING STUDIO ENGINE START === -->"
+STUDIO_JS_END = "<!-- === LEARN-EVERYTHING STUDIO ENGINE END === -->"
+
+RUNTIME_ASSET_SPECS: dict[str, tuple[Path, str]] = {
+    "studio.js": (SCRIPT_DIR / "studio" / "studio.js", "application/javascript; charset=utf-8"),
+    "studio.css": (SCRIPT_DIR / "studio" / "studio.css", "text/css; charset=utf-8"),
+    "glass_workbook_theme.css": (SCRIPT_DIR / "glass_workbook_theme.css", "text/css; charset=utf-8"),
+}
+
+_RUNTIME_CACHE_LOCK = threading.Lock()
+# Maps asset name -> (mtime_ns, size, meta_dict, raw_bytes, gz_bytes, content_type)
+_RUNTIME_CACHE: dict[str, tuple[int, int, dict[str, Any], bytes, bytes, str]] = {}
+
+
+def strip_marked_block(text: str, start_marker: str, end_marker: str) -> str:
+    """Remove all marker-delimited blocks along with immediately adjacent ASCII whitespace."""
+    while True:
+        start_idx = text.find(start_marker)
+        if start_idx == -1:
+            break
+        end_idx = text.find(end_marker, start_idx + len(start_marker))
+        if end_idx == -1:
+            break
+        after_end = end_idx + len(end_marker)
+        while start_idx > 0 and text[start_idx - 1] in " \t\r\n":
+            start_idx -= 1
+        while after_end < len(text) and text[after_end] in " \t\r\n":
+            after_end += 1
+        text = text[:start_idx] + text[after_end:]
+    return text
+
+
+def compute_content_sha256(html_text: str) -> str:
+    """Compute deterministic SHA-256 of workbook HTML excluding injected studio CSS/JS blocks."""
+    stripped = strip_marked_block(html_text, STUDIO_CSS_START, STUDIO_CSS_END)
+    stripped = strip_marked_block(stripped, STUDIO_JS_START, STUDIO_JS_END)
+    normalized = stripped.replace("\r\n", "\n")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def get_cached_runtime_asset(
+    asset_name: str,
+) -> tuple[dict[str, Any], bytes, bytes, str] | None:
+    """Return cached (meta, raw_bytes, gz_bytes, content_type) for a shared hot-patch asset."""
+    spec = RUNTIME_ASSET_SPECS.get(asset_name)
+    if spec is None:
+        return None
+    asset_path, content_type = spec
+    try:
+        stat = asset_path.stat()
+    except OSError:
+        return None
+    if not asset_path.is_file():
+        return None
+
+    mtime_ns = stat.st_mtime_ns
+    size = stat.st_size
+    with _RUNTIME_CACHE_LOCK:
+        cached = _RUNTIME_CACHE.get(asset_name)
+        if cached is not None and cached[0] == mtime_ns and cached[1] == size:
+            return dict(cached[2]), cached[3], cached[4], cached[5]
+
+    raw_bytes = asset_path.read_bytes()
+    sha256_hex = hashlib.sha256(raw_bytes).hexdigest()
+    gz_bytes = gzip.compress(raw_bytes, compresslevel=6)
+    meta: dict[str, Any] = {
+        "sha256": sha256_hex,
+        "size": len(raw_bytes),
+        "gzipSize": len(gz_bytes),
+        "url": f"/runtime/{asset_name}",
+    }
+
+    with _RUNTIME_CACHE_LOCK:
+        _RUNTIME_CACHE[asset_name] = (mtime_ns, size, meta, raw_bytes, gz_bytes, content_type)
+
+    return dict(meta), raw_bytes, gz_bytes, content_type
+
+
+def build_runtime_patch_manifest() -> dict[str, Any] | None:
+    """Build manifest metadata for shared hot-patchable studio & theme runtime assets."""
+    assets: dict[str, dict[str, Any]] = {}
+    total_size = 0
+    total_gzip_size = 0
+    version_parts: list[str] = []
+
+    for name in sorted(RUNTIME_ASSET_SPECS.keys()):
+        loaded = get_cached_runtime_asset(name)
+        if loaded is None:
+            continue
+        meta, _, _, _ = loaded
+        assets[name] = meta
+        total_size += int(meta["size"])
+        total_gzip_size += int(meta["gzipSize"])
+        version_parts.append(f"{name}:{meta['sha256']}")
+
+    if not assets:
+        return None
+
+    combined_version = hashlib.sha256("\n".join(version_parts).encode("utf-8")).hexdigest()[:16]
+    return {
+        "version": combined_version,
+        "totalSize": total_size,
+        "totalGzipSize": total_gzip_size,
+        "assets": assets,
+    }
 
 
 def default_repo_root() -> Path:
@@ -290,6 +399,7 @@ def get_cached_workbook(
     )
 
     text = raw_bytes.decode("utf-8", errors="replace")
+    content_sha256_hex = compute_content_sha256(text)
 
     h1_match = RE_H1.search(text)
     title_match = RE_TITLE.search(text)
@@ -318,6 +428,7 @@ def get_cached_workbook(
         "subtitle": subtitle,
         "filename": file_path.name,
         "sha256": sha256_hex,
+        "contentSha256": content_sha256_hex,
         "size": len(raw_bytes),
         "gzipSize": len(gz_bytes),
         "cards": cards,
@@ -474,6 +585,9 @@ def build_manifest(repo_root: Path, lan_ip: str = "", port: int = DEFAULT_PORT) 
         "generatedAt": datetime.now(tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "books": books,
     }
+    runtime_patch = build_runtime_patch_manifest()
+    if runtime_patch is not None:
+        manifest["runtimePatch"] = runtime_patch
     if lan_ip:
         manifest["server"] = {
             "host": lan_ip,
@@ -769,9 +883,25 @@ def render_status_page(
 
 
 def inject_web_sync_script(raw_html_bytes: bytes, book_id: str) -> bytes:
-    """Inject Frame-0 theme sync, ColorOS 17 glass stylesheet, and PC progress sync on the fly."""
+    """Inject Frame-0 theme sync, live runtime studio/theme patches, and PC progress sync on the fly."""
     text = raw_html_bytes.decode("utf-8", errors="replace")
     safe_id = html.escape(sanitize_book_id(book_id), quote=True)
+
+    studio_css_asset = get_cached_runtime_asset("studio.css")
+    studio_js_asset = get_cached_runtime_asset("studio.js")
+    theme_css_asset = get_cached_runtime_asset("glass_workbook_theme.css")
+
+    studio_css_tag = ""
+    if studio_css_asset is not None and STUDIO_CSS_START in text and STUDIO_CSS_END in text:
+        text = strip_marked_block(text, STUDIO_CSS_START, STUDIO_CSS_END)
+        css_ver = str(studio_css_asset[0]["sha256"])[:12]
+        studio_css_tag = f'\n<link rel="stylesheet" href="/runtime/studio.css?v={css_ver}">'
+
+    studio_js_tag = ""
+    if studio_js_asset is not None and STUDIO_JS_START in text and STUDIO_JS_END in text:
+        text = strip_marked_block(text, STUDIO_JS_START, STUDIO_JS_END)
+        js_ver = str(studio_js_asset[0]["sha256"])[:12]
+        studio_js_tag = f'\n<script src="/runtime/studio.js?v={js_ver}"></script>'
 
     early_boot = (
         '\n<script>(function(){var d=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;'
@@ -785,12 +915,16 @@ def inject_web_sync_script(raw_html_bytes: bytes, book_id: str) -> bytes:
         pos = head_open.end()
         text = text[:pos] + early_boot + text[pos:]
 
-    css_tag = '\n<link rel="stylesheet" href="/assets/glass-workbook-theme.css">\n'
+    if theme_css_asset is not None:
+        theme_ver = str(theme_css_asset[0]["sha256"])[:12]
+        css_tag = f'{studio_css_tag}\n<link rel="stylesheet" href="/runtime/glass_workbook_theme.css?v={theme_ver}">\n'
+    else:
+        css_tag = f'{studio_css_tag}\n<link rel="stylesheet" href="/assets/glass-workbook-theme.css">\n'
     head_close = text.lower().find("</head>")
     if head_close != -1:
         text = text[:head_close] + css_tag + text[head_close:]
 
-    tag = f'\n<script src="/assets/lan-progress-sync.js" data-book-id="{safe_id}"></script>\n'
+    tag = f'{studio_js_tag}\n<script src="/assets/lan-progress-sync.js" data-book-id="{safe_id}"></script>\n'
     idx = text.lower().rfind("</body>")
     if idx != -1:
         patched = text[:idx] + tag + text[idx:]
@@ -985,6 +1119,26 @@ class LanSyncHandler(BaseHTTPRequestHandler):
             self._send_bytes(200, "text/css; charset=utf-8", raw_css, send_body=send_body)
             return
 
+        if path.startswith("/runtime/"):
+            asset_name = path[len("/runtime/") :]
+            if "/" in asset_name or "\\" in asset_name or ".." in asset_name:
+                self.send_error(400, "Invalid runtime asset")
+                return
+            loaded = get_cached_runtime_asset(asset_name)
+            if loaded is None:
+                self.send_error(404, f"Runtime asset not found: {asset_name}")
+                return
+            meta, raw_bytes, gz_bytes, content_type = loaded
+            self._send_bytes(
+                200,
+                content_type,
+                raw_bytes,
+                send_body=send_body,
+                etag=str(meta.get("sha256") or ""),
+                precompressed_gz=gz_bytes,
+            )
+            return
+
         if path == "/api/manifest.json":
             manifest, _ = build_manifest(
                 self.server.repo_root, self.server.lan_ip, self.server.port
@@ -1177,6 +1331,16 @@ def print_banner(
     print(f"  电脑浏览器刷题    :  http://127.0.0.1:{port}/")
     print(f"  平板 App 同步地址 :  {url}")
     print(f"  已发现刷题本数量  :  {len(books)} 本")
+    runtime_patch = manifest.get("runtimePatch")
+    if isinstance(runtime_patch, dict):
+        rt_assets = runtime_patch.get("assets") or {}
+        rt_raw = int(runtime_patch.get("totalSize") or 0)
+        rt_gz = int(runtime_patch.get("totalGzipSize") or 0)
+        rt_ver = str(runtime_patch.get("version") or "")[:8]
+        print(
+            f"  共享运行时热更包  :  {len(rt_assets)} 项 "
+            f"({_format_size(rt_raw)} -> gz {_format_size(rt_gz)}, ver={rt_ver})"
+        )
     print("-" * 66)
     for idx, b in enumerate(books, start=1):
         gz_label = (

@@ -39,6 +39,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -254,8 +255,14 @@ class WorkbookActivity : AppCompatActivity() {
                 request: WebResourceRequest
             ): WebResourceResponse? {
                 val reqUrl = request.url
-                if (reqUrl.host == "appassets.androidplatform.net" && reqUrl.path == expectedWorkbookPath) {
-                    return buildThemedWorkbookResponse(targetFile, initialDarkMode)
+                if (reqUrl.host == "appassets.androidplatform.net") {
+                    val reqPath = reqUrl.path.orEmpty()
+                    if (reqPath == expectedWorkbookPath) {
+                        return buildThemedWorkbookResponse(targetFile, initialDarkMode)
+                    }
+                    if (reqPath.startsWith("/runtime/")) {
+                        return buildRuntimeAssetResponse(reqPath)
+                    }
                 }
                 return assetLoader.shouldInterceptRequest(reqUrl)
             }
@@ -623,6 +630,26 @@ class WorkbookActivity : AppCompatActivity() {
         controller.isAppearanceLightNavigationBars = !isDark
     }
 
+    private fun buildRuntimeAssetResponse(reqPath: String): WebResourceResponse? {
+        val assetName = reqPath.removePrefix("/runtime/")
+        if (assetName !in SyncRepository.RUNTIME_ASSET_NAMES) return null
+        val assetFile = repository.getRuntimeAssetFile(assetName)
+        if (!assetFile.isFile || assetFile.length() <= 0L) return null
+        val mimeType = if (assetName.endsWith(".js")) "application/javascript" else "text/css"
+        return try {
+            WebResourceResponse(
+                mimeType,
+                "UTF-8",
+                200,
+                "OK",
+                mapOf("Cache-Control" to "no-store, no-cache, must-revalidate"),
+                FileInputStream(assetFile)
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun buildThemedWorkbookResponse(targetFile: File, isDark: Boolean): WebResourceResponse? {
         return try {
             val rawHtml = targetFile.readText(Charsets.UTF_8)
@@ -641,6 +668,41 @@ class WorkbookActivity : AppCompatActivity() {
                 rawHtml
             }
 
+            val runtimeHashes = repository.loadRuntimeAssetHashes()
+            val studioCssFile = repository.getRuntimeAssetFile("studio.css")
+            val studioJsFile = repository.getRuntimeAssetFile("studio.js")
+            val themeCssFile = repository.getRuntimeAssetFile("glass_workbook_theme.css")
+
+            var studioCssLink = ""
+            if (studioCssFile.isFile && studioCssFile.length() > 0L &&
+                patched.contains(SyncRepository.STUDIO_CSS_START) &&
+                patched.contains(SyncRepository.STUDIO_CSS_END)
+            ) {
+                patched = SyncRepository.stripMarkedBlock(
+                    patched,
+                    SyncRepository.STUDIO_CSS_START,
+                    SyncRepository.STUDIO_CSS_END
+                )
+                val ver = runtimeHashes["studio.css"].orEmpty().take(12)
+                    .ifBlank { studioCssFile.lastModified().toString() }
+                studioCssLink = "<link rel=\"stylesheet\" href=\"/runtime/studio.css?v=$ver\">\n"
+            }
+
+            var studioJsTag = ""
+            if (studioJsFile.isFile && studioJsFile.length() > 0L &&
+                patched.contains(SyncRepository.STUDIO_JS_START) &&
+                patched.contains(SyncRepository.STUDIO_JS_END)
+            ) {
+                patched = SyncRepository.stripMarkedBlock(
+                    patched,
+                    SyncRepository.STUDIO_JS_START,
+                    SyncRepository.STUDIO_JS_END
+                )
+                val ver = runtimeHashes["studio.js"].orEmpty().take(12)
+                    .ifBlank { studioJsFile.lastModified().toString() }
+                studioJsTag = "\n<script src=\"/runtime/studio.js?v=$ver\"></script>\n"
+            }
+
             val earlyBootSnippet = """
                 <style id="le-frame0-bg">html,body{background:$bgHex!important;color:$inkHex!important;}</style>
                 <script>(function(){try{var k='learn_everything_studio_prefs_v2';var p=JSON.parse(localStorage.getItem(k)||'{}')||{};p.dark=$isDark;localStorage.setItem(k,JSON.stringify(p));}catch(e){}document.documentElement.setAttribute('data-theme','$themeAttr');document.documentElement.classList.add('le-native-app');})();</script>
@@ -652,16 +714,39 @@ class WorkbookActivity : AppCompatActivity() {
                 patched = patched.substring(0, pos) + "\n" + earlyBootSnippet + "\n" + patched.substring(pos)
             }
 
-            val themeLink = "<link rel=\"stylesheet\" href=\"/assets/glass_workbook_theme.css\">"
+            val themeLink = if (themeCssFile.isFile && themeCssFile.length() > 0L) {
+                val ver = runtimeHashes["glass_workbook_theme.css"].orEmpty().take(12)
+                    .ifBlank { themeCssFile.lastModified().toString() }
+                "<link rel=\"stylesheet\" href=\"/runtime/glass_workbook_theme.css?v=$ver\">"
+            } else {
+                "<link rel=\"stylesheet\" href=\"/assets/glass_workbook_theme.css\">"
+            }
+            val headInject = "$studioCssLink$themeLink"
             val headCloseIdx = patched.indexOf("</head>", ignoreCase = true)
             if (headCloseIdx >= 0) {
-                patched = patched.substring(0, headCloseIdx) + "\n" + themeLink + "\n" + patched.substring(headCloseIdx)
+                patched = patched.substring(0, headCloseIdx) + "\n" + headInject + "\n" + patched.substring(headCloseIdx)
             } else {
-                patched = "$earlyBootSnippet\n$themeLink\n$patched"
+                patched = "$earlyBootSnippet\n$headInject\n$patched"
+            }
+
+            if (studioJsTag.isNotEmpty()) {
+                val bodyCloseIdx = patched.lastIndexOf("</body>", ignoreCase = true)
+                patched = if (bodyCloseIdx >= 0) {
+                    patched.substring(0, bodyCloseIdx) + studioJsTag + patched.substring(bodyCloseIdx)
+                } else {
+                    patched + studioJsTag
+                }
             }
 
             val bytes = patched.toByteArray(Charsets.UTF_8)
-            WebResourceResponse("text/html", "UTF-8", ByteArrayInputStream(bytes))
+            WebResourceResponse(
+                "text/html",
+                "UTF-8",
+                200,
+                "OK",
+                mapOf("Cache-Control" to "no-store, no-cache, must-revalidate"),
+                ByteArrayInputStream(bytes)
+            )
         } catch (_: Exception) {
             null
         }

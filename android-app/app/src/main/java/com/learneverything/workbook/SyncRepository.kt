@@ -36,10 +36,67 @@ class SyncRepository(private val context: Context) {
             if (!exists()) mkdirs()
         }
 
+    val runtimeDir: File
+        get() = File(context.filesDir, "runtime").apply {
+            if (!exists()) mkdirs()
+        }
+
     private val metaFile: File
         get() = File(workbooksDir, "books_meta.json")
 
+    private val runtimeMetaFile: File
+        get() = File(runtimeDir, "runtime_meta.json")
+
     fun getWorkbookFile(bookId: String): File = File(workbooksDir, "${sanitizeId(bookId)}.html")
+
+    fun getRuntimeAssetFile(assetName: String): File {
+        require(assetName in RUNTIME_ASSET_NAMES) { "Unsupported runtime asset: $assetName" }
+        return File(runtimeDir, assetName)
+    }
+
+    fun loadRuntimeAssetHashes(): Map<String, String> {
+        val file = runtimeMetaFile
+        if (!file.isFile) return emptyMap()
+        return try {
+            val root = JSONObject(file.readText(Charsets.UTF_8))
+            val assetsObj = root.optJSONObject("assets") ?: return emptyMap()
+            val result = mutableMapOf<String, String>()
+            for (name in RUNTIME_ASSET_NAMES) {
+                val sha = assetsObj.optString(name, "").lowercase(Locale.US)
+                val target = getRuntimeAssetFile(name)
+                if (sha.isNotBlank() && target.isFile && target.length() > 0L) {
+                    result[name] = sha
+                }
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun saveRuntimeAssetHashes(hashes: Map<String, String>, version: String) {
+        val assetsObj = JSONObject()
+        hashes.forEach { (name, sha) ->
+            if (name in RUNTIME_ASSET_NAMES && sha.isNotBlank()) {
+                assetsObj.put(name, sha.lowercase(Locale.US))
+            }
+        }
+        val root = JSONObject().apply {
+            put("version", version)
+            put("updatedAtMillis", System.currentTimeMillis())
+            put("assets", assetsObj)
+        }
+        val tmp = File(runtimeDir, "runtime_meta.json.tmp")
+        tmp.writeText(root.toString(2), Charsets.UTF_8)
+        replaceAtomically(tmp, runtimeMetaFile)
+    }
+
+    fun hasSyncedStudioRuntime(): Boolean {
+        return STUDIO_RUNTIME_REQUIRED.all { name ->
+            val file = getRuntimeAssetFile(name)
+            file.isFile && file.length() > 0L
+        }
+    }
 
     fun loadLocalBooks(): List<LocalBook> {
         val file = metaFile
@@ -75,6 +132,8 @@ class SyncRepository(private val context: Context) {
         val subtitle: String,
         val filename: String,
         val remoteSha: String,
+        val remoteContentSha: String,
+        val localContentSha: String,
         val remoteSize: Long,
         val gzipSize: Long,
         val cards: Int,
@@ -85,6 +144,72 @@ class SyncRepository(private val context: Context) {
         val prev: LocalBook?,
         val isUnchanged: Boolean
     )
+
+    private data class PendingRuntimeAsset(
+        val name: String,
+        val remoteSha: String,
+        val downloadUrl: String,
+        val targetFile: File
+    )
+
+    private suspend fun syncRuntimePatch(
+        baseUrl: String,
+        runtimePatchObj: JSONObject,
+        onProgress: suspend (String) -> Unit
+    ): Pair<Int, Long> {
+        val assetsObj = runtimePatchObj.optJSONObject("assets") ?: return 0 to 0L
+        val existingHashes = loadRuntimeAssetHashes().toMutableMap()
+        val pending = mutableListOf<PendingRuntimeAsset>()
+
+        for (name in RUNTIME_ASSET_NAMES) {
+            val item = assetsObj.optJSONObject(name) ?: continue
+            val remoteSha = item.optString("sha256", "").lowercase(Locale.US)
+            val remoteSize = item.optLong("size", 0L)
+            val rawPath = item.optString("url", "/runtime/$name")
+            val fullUrl = resolveUrl(baseUrl, rawPath)
+            val targetFile = getRuntimeAssetFile(name)
+            val isUnchanged = targetFile.isFile &&
+                targetFile.length() > 0L &&
+                remoteSha.isNotBlank() &&
+                existingHashes[name].equals(remoteSha, ignoreCase = true) &&
+                (remoteSize <= 0L || targetFile.length() == remoteSize)
+            if (!isUnchanged) {
+                pending.add(
+                    PendingRuntimeAsset(
+                        name = name,
+                        remoteSha = remoteSha,
+                        downloadUrl = fullUrl,
+                        targetFile = targetFile
+                    )
+                )
+            }
+        }
+
+        if (pending.isEmpty()) return 0 to 0L
+
+        onProgress("正在热更工具栏与主题 (${pending.size} 项)...")
+        var wireBytes = 0L
+        for (asset in pending) {
+            val (finalSha, _) = downloadFileWithSha256(
+                urlString = asset.downloadUrl,
+                targetFile = asset.targetFile,
+                expectedSha256 = asset.remoteSha,
+                onWireChunk = { delta -> wireBytes += delta.toLong() }
+            )
+            existingHashes[asset.name] = finalSha
+        }
+        saveRuntimeAssetHashes(existingHashes, runtimePatchObj.optString("version", ""))
+        return pending.size to wireBytes
+    }
+
+    private fun resolveUrl(baseUrl: String, rawPath: String): String {
+        return if (rawPath.startsWith("http://") || rawPath.startsWith("https://")) {
+            rawPath
+        } else {
+            val slash = if (rawPath.startsWith("/")) "" else "/"
+            "$baseUrl$slash$rawPath"
+        }
+    }
 
     suspend fun syncFromServer(
         rawServerUrl: String,
@@ -101,6 +226,14 @@ class SyncRepository(private val context: Context) {
         val remoteArray = manifest.optJSONArray("books")
             ?: throw IOException("服务端清单缺少 books 字段")
 
+        val runtimePatchObj = manifest.optJSONObject("runtimePatch")
+        val (runtimeUpdatedCount, runtimeWireBytes) = if (runtimePatchObj != null) {
+            syncRuntimePatch(baseUrl, runtimePatchObj, onProgress)
+        } else {
+            0 to 0L
+        }
+        val studioRuntimeReady = hasSyncedStudioRuntime()
+
         val existingMap = loadLocalBooks().associateBy { it.id }.toMutableMap()
         val now = System.currentTimeMillis()
 
@@ -114,27 +247,36 @@ class SyncRepository(private val context: Context) {
             val subject = obj.optString("subject", "离线刷题本")
             val subtitle = obj.optString("subtitle", "")
             val filename = obj.optString("filename", "$safeId.html")
-            val remoteSha = obj.optString("sha256", "").lowercase()
+            val remoteSha = obj.optString("sha256", "").lowercase(Locale.US)
+            val remoteContentSha = obj.optString("contentSha256", "").lowercase(Locale.US)
             val remoteSize = obj.optLong("size", 0L)
             val gzipSize = obj.optLong("gzipSize", 0L)
             val cards = obj.optInt("cards", 0)
             val storageKey = obj.optString("storageKey", "")
             val updatedAt = obj.optString("updatedAt", "")
             val downloadPath = obj.optString("downloadUrl", "/files/$safeId.html")
-            val downloadUrl = if (downloadPath.startsWith("http://") || downloadPath.startsWith("https://")) {
-                downloadPath
-            } else {
-                val slash = if (downloadPath.startsWith("/")) "" else "/"
-                "$baseUrl$slash$downloadPath"
-            }
+            val downloadUrl = resolveUrl(baseUrl, downloadPath)
 
             val targetFile = getWorkbookFile(safeId)
             val prev = existingMap[safeId]
-            val isUnchanged = targetFile.isFile &&
-                prev != null &&
-                remoteSha.isNotBlank() &&
-                prev.sha256.equals(remoteSha, ignoreCase = true) &&
-                (remoteSize <= 0L || targetFile.length() == remoteSize)
+            val localContentSha = when {
+                prev == null || !targetFile.isFile || targetFile.length() <= 0L -> ""
+                prev.contentSha256.isNotBlank() -> prev.contentSha256.lowercase(Locale.US)
+                remoteContentSha.isNotBlank() && studioRuntimeReady -> computeContentSha256(targetFile)
+                else -> ""
+            }
+            val isUnchanged = if (remoteContentSha.isNotBlank() && studioRuntimeReady) {
+                targetFile.isFile &&
+                    targetFile.length() > 0L &&
+                    prev != null &&
+                    localContentSha.equals(remoteContentSha, ignoreCase = true)
+            } else {
+                targetFile.isFile &&
+                    prev != null &&
+                    remoteSha.isNotBlank() &&
+                    prev.sha256.equals(remoteSha, ignoreCase = true) &&
+                    (remoteSize <= 0L || targetFile.length() == remoteSize)
+            }
 
             entries.add(
                 RemoteEntry(
@@ -145,6 +287,8 @@ class SyncRepository(private val context: Context) {
                     subtitle = subtitle,
                     filename = filename,
                     remoteSha = remoteSha,
+                    remoteContentSha = remoteContentSha,
+                    localContentSha = localContentSha,
                     remoteSize = remoteSize,
                     gzipSize = gzipSize,
                     cards = cards,
@@ -223,6 +367,9 @@ class SyncRepository(private val context: Context) {
                             singleSubject = singleSubject,
                             onProgress = onProgress
                         )
+                        val resolvedContentSha = item.remoteContentSha.ifBlank {
+                            computeContentSha256(item.targetFile)
+                        }
                         item.index to LocalBook(
                             id = item.safeId,
                             title = item.title,
@@ -235,7 +382,8 @@ class SyncRepository(private val context: Context) {
                             storageKey = item.storageKey,
                             updatedAt = item.updatedAt,
                             syncedAtMillis = now,
-                            source = "lan"
+                            source = "lan",
+                            contentSha256 = resolvedContentSha
                         )
                     }
                 }
@@ -257,7 +405,8 @@ class SyncRepository(private val context: Context) {
                     storageKey = item.storageKey,
                     updatedAt = item.updatedAt,
                     syncedAtMillis = item.prev.syncedAtMillis,
-                    source = "lan"
+                    source = "lan",
+                    contentSha256 = item.localContentSha.ifBlank { item.remoteContentSha }
                 )
             } else {
                 downloadedResults.getValue(item.index)
@@ -273,7 +422,9 @@ class SyncRepository(private val context: Context) {
             updatedCount = updatedCount,
             upToDateCount = upToDateCount,
             totalCount = entries.size,
-            books = mergedBooks
+            books = mergedBooks,
+            runtimeUpdatedCount = runtimeUpdatedCount,
+            runtimeWireBytes = runtimeWireBytes
         )
     }
 
@@ -334,7 +485,8 @@ class SyncRepository(private val context: Context) {
                 storageKey = storageKey,
                 updatedAt = "",
                 syncedAtMillis = System.currentTimeMillis(),
-                source = "local"
+                source = "local",
+                contentSha256 = computeContentSha256(htmlText)
             )
 
             existing.removeAll { it.id == bookId }
@@ -668,6 +820,17 @@ class SyncRepository(private val context: Context) {
 
     companion object {
         private const val IO_BUFFER_SIZE = 64 * 1024
+        const val STUDIO_CSS_START = "/* === LEARN-EVERYTHING STUDIO UI START === */"
+        const val STUDIO_CSS_END = "/* === LEARN-EVERYTHING STUDIO UI END === */"
+        const val STUDIO_JS_START = "<!-- === LEARN-EVERYTHING STUDIO ENGINE START === -->"
+        const val STUDIO_JS_END = "<!-- === LEARN-EVERYTHING STUDIO ENGINE END === -->"
+        val RUNTIME_ASSET_NAMES = setOf(
+            "studio.js",
+            "studio.css",
+            "glass_workbook_theme.css"
+        )
+        private val STUDIO_RUNTIME_REQUIRED = listOf("studio.js", "studio.css")
+
         private val REGEX_UNSAFE_ID = Regex("[^a-zA-Z0-9_-]")
         private val REGEX_H1 = Regex("<h1[^>]*>(.*?)</h1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
         private val REGEX_TITLE = Regex("<title>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
@@ -679,6 +842,49 @@ class SyncRepository(private val context: Context) {
         private val REGEX_DATA_QID = Regex("""data-qid\s*=\s*['"]([^'"]+)['"]""")
         private val REGEX_HTML_TAG = Regex("<[^>]+>")
         private val REGEX_WHITESPACE = Regex("\\s+")
+
+        private fun isAsciiWhitespace(ch: Char): Boolean {
+            return ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n'
+        }
+
+        fun stripMarkedBlock(text: String, startMarker: String, endMarker: String): String {
+            var cur = text
+            while (true) {
+                var startIdx = cur.indexOf(startMarker)
+                if (startIdx < 0) break
+                val endIdx = cur.indexOf(endMarker, startIdx + startMarker.length)
+                if (endIdx < 0) break
+                var afterEnd = endIdx + endMarker.length
+                while (startIdx > 0 && isAsciiWhitespace(cur[startIdx - 1])) {
+                    startIdx--
+                }
+                while (afterEnd < cur.length && isAsciiWhitespace(cur[afterEnd])) {
+                    afterEnd++
+                }
+                cur = buildString(cur.length - (afterEnd - startIdx)) {
+                    append(cur, 0, startIdx)
+                    append(cur, afterEnd, cur.length)
+                }
+            }
+            return cur
+        }
+
+        fun computeContentSha256(htmlText: String): String {
+            val withoutCss = stripMarkedBlock(htmlText, STUDIO_CSS_START, STUDIO_CSS_END)
+            val withoutBoth = stripMarkedBlock(withoutCss, STUDIO_JS_START, STUDIO_JS_END)
+            val normalized = withoutBoth.replace("\r\n", "\n")
+            val digest = MessageDigest.getInstance("SHA-256")
+            return digest.digest(normalized.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }
+
+        fun computeContentSha256(file: File): String {
+            return try {
+                computeContentSha256(file.readText(Charsets.UTF_8))
+            } catch (_: Exception) {
+                ""
+            }
+        }
 
         fun normalizeServerUrl(raw: String): String {
             val trimmed = raw.trim().trimEnd('/')

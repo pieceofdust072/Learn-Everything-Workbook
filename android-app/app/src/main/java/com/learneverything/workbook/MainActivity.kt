@@ -231,10 +231,33 @@ class MainActivity : AppCompatActivity() {
                 }
                 refreshShelf()
                 val elapsedSec = (System.currentTimeMillis() - startedAt) / 1000.0
-                val summary = if (result.updatedCount > 0) {
-                    String.format(java.util.Locale.US, "✓ 已更新 %d 本 (%.1fs)", result.updatedCount, elapsedSec)
-                } else {
-                    "✓ 全部最新"
+                val summary = when {
+                    result.updatedCount > 0 && result.runtimeUpdatedCount > 0 -> String.format(
+                        java.util.Locale.US,
+                        "✓ 已更新 %d 本 + 运行时热更 (%.1fs)",
+                        result.updatedCount,
+                        elapsedSec
+                    )
+                    result.updatedCount > 0 -> String.format(
+                        java.util.Locale.US,
+                        "✓ 已更新 %d 本 (%.1fs)",
+                        result.updatedCount,
+                        elapsedSec
+                    )
+                    result.runtimeUpdatedCount > 0 -> {
+                        val sizeHint = if (result.runtimeWireBytes > 0L) {
+                            "${BookFormatters.formatSize(result.runtimeWireBytes)} · "
+                        } else {
+                            ""
+                        }
+                        String.format(
+                            java.util.Locale.US,
+                            "✓ 运行时热更完成 (%s%.1fs)",
+                            sizeHint,
+                            elapsedSec
+                        )
+                    }
+                    else -> "✓ 全部最新"
                 }
                 showFloatingStatus(summary, isError = false)
             } catch (e: Exception) {

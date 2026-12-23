@@ -423,16 +423,213 @@ html[data-theme="dark"] .ans-fig figcaption {
 }
 .answer-box > summary { color: var(--accent-dark) !important; }
 .answer-content { border-top-color: var(--border) !important; }
-.math-block, pre, code {
-  background: var(--surface-soft) !important;
-  border-color: var(--border) !important;
+/* Printed-Textbook LaTeX Math Typography: one-equation-per-line display layout */
+.answer-content,
+.ans-body,
+.ans-detail {
+  font-size: 0.98rem !important;
+  line-height: 1.88 !important;
+  letter-spacing: 0.01em;
+  padding: 14px 18px 18px !important;
+}
+.answer-content p,
+.ans-body p,
+.ans-detail p {
+  margin: 10px 0 !important;
+  line-height: 1.88 !important;
+}
+.answer-content ol,
+.answer-content ul,
+.ans-body ol,
+.ans-body ul {
+  margin: 10px 0 12px !important;
+  padding-left: 22px !important;
+}
+.answer-content li,
+.ans-body li {
+  margin: 10px 0 !important;
+  line-height: 1.88 !important;
+}
+.ans-line-item {
+  margin: 6px 0 !important;
+  line-height: 1.88 !important;
+}
+.final-ans,
+.ans-line {
+  font-size: 0.99rem !important;
+  line-height: 1.85 !important;
+  margin: 8px 0 14px !important;
+}
+.final-ans-head {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.final-ans-row {
+  display: block;
+  padding: 4px 0 4px 12px;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.03rem !important;
+  line-height: 1.95 !important;
+}
+.math {
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.04em !important;
+  letter-spacing: 0.015em;
+  padding: 0 0.16em;
+  color: inherit !important;
+}
+.frac {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  vertical-align: middle !important;
+  text-align: center !important;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 0.92em !important;
+  line-height: 1.32 !important;
+  margin: 3px 2px !important;
+  color: inherit !important;
+}
+.frac > span:first-child {
+  border-bottom: 1.25px solid currentColor !important;
+  padding: 1px 5px 3px !important;
+}
+.frac > span:last-child {
+  padding: 3px 5px 1px !important;
+}
+.frac .frac {
+  font-size: 0.9em !important;
+  margin: 2px 2px !important;
+}
+.math-block,
+.eq-display {
+  display: block !important;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.09rem !important;
+  line-height: 1.95 !important;
+  letter-spacing: 0.02em;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 10px !important;
+  margin: 10px 0 12px !important;
   color: var(--text) !important;
+  text-align: center !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.eq-line {
+  display: block !important;
+  margin: 5px 0 !important;
+  padding: 2px 0 !important;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+:not(pre) > code {
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.03em !important;
+  font-weight: inherit !important;
+  letter-spacing: 0.015em;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 0.18em !important;
+  color: inherit !important;
+  overflow-wrap: break-word;
+}
+.math-block sub, .math-block sup,
+.eq-display sub, .eq-display sup,
+.math sub, .math sup,
+:not(pre) > code sub, :not(pre) > code sup {
+  font-size: 0.75em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+.math-block sup, .eq-display sup, .math sup, :not(pre) > code sup { top: -0.44em; }
+.math-block sub, .eq-display sub, .math sub, :not(pre) > code sub { bottom: -0.24em; }
+pre {
+  background: var(--surface-soft) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+}
+pre > code {
+  font-family: var(--font-mono, "JetBrains Mono", Consolas, monospace) !important;
+  font-size: 0.9em !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: inherit !important;
 }
 html[data-theme="dark"] .mock-paper-header {
   background: var(--surface) !important;
   border-color: var(--border-strong) !important;
 }
 html[data-theme="dark"] .mock-paper-header h3 { color: var(--text) !important; }
+
+/* Dark Mode High-Contrast Guardrails across all 8 workbooks */
+html[data-theme="dark"] .ans-line {
+  background: var(--accent-soft) !important;
+  border-left: 3px solid var(--accent) !important;
+  color: var(--text) !important;
+}
+html[data-theme="dark"] .ans-line strong,
+html[data-theme="dark"] .ans-line b {
+  color: #7ee3cf !important;
+}
+html[data-theme="dark"] .ans-tip,
+html[data-theme="dark"] .tip,
+html[data-theme="dark"] .errata-note {
+  background: var(--warn-soft) !important;
+  border-color: var(--warn) !important;
+  border-left: 3px solid var(--warn) !important;
+  color: #f3d299 !important;
+}
+html[data-theme="dark"] .ans-tip strong,
+html[data-theme="dark"] .ans-tip b,
+html[data-theme="dark"] .tip strong,
+html[data-theme="dark"] .tip b,
+html[data-theme="dark"] .errata-note strong,
+html[data-theme="dark"] .errata-note b {
+  color: #fae2b6 !important;
+}
+html[data-theme="dark"] .tip-box {
+  background: var(--accent-soft) !important;
+  border-left: 3px solid var(--accent) !important;
+  color: var(--text) !important;
+}
+html[data-theme="dark"] .topo-box,
+html[data-theme="dark"] .topo-note {
+  background: var(--surface-soft) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+html[data-theme="dark"] .meta-pill.warn,
+html[data-theme="dark"] .pts-badge,
+html[data-theme="dark"] .badge.errata,
+html[data-theme="dark"] .badge.mock-badge {
+  background: var(--warn-soft) !important;
+  border-color: rgba(217, 148, 56, 0.45) !important;
+  color: #f3d299 !important;
+}
+html[data-theme="dark"] .badge.gap,
+html[data-theme="dark"] .badge.p-badge,
+html[data-theme="dark"] .type-badge,
+html[data-theme="dark"] .pill-todo {
+  background: var(--surface-soft) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text) !important;
+}
+html[data-theme="dark"] tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.03) !important;
+  color: var(--text) !important;
+}
+html[data-theme="dark"] .total-row td,
+html[data-theme="dark"] tr.total-row td {
+  background: var(--accent-soft) !important;
+  color: var(--text) !important;
+}
 
 /* Unified Figure Lightbox */
 .fig-lightbox {
@@ -485,15 +682,44 @@ html[data-theme="dark"] .mock-paper-header h3 { color: var(--text) !important; }
 }
 
 /* === LAYER A: Direct Prompt & Figure Transparent Annotation Stage === */
+html.le-pen-capturing,
+html.le-pen-capturing body,
+html.le-pen-capturing .card,
+html.le-pen-capturing .ink-prompt-stage,
+html.le-pen-capturing .answer-box,
+html.le-pen-capturing .answer-content,
+html.le-pen-capturing .ans-body {
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+.page-ink-layer {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 40;
+  pointer-events: none !important;
+  overflow: hidden;
+  background: transparent !important;
+}
+.page-ink-canvas,
+.page-ink-live {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none !important;
+  background: transparent !important;
+}
+.page-ink-live {
+  z-index: 2;
+}
 .ink-prompt-stage {
   position: relative;
   border-radius: 10px;
-  padding: 4px 2px;
-  transition: outline-color 0.15s ease;
-}
-.ink-prompt-stage.annotating-active {
-  outline: 1.5px dashed var(--accent);
-  outline-offset: 4px;
+  padding: 6px 8px 18px;
 }
 .ink-overlay-host {
   position: absolute;
@@ -545,8 +771,7 @@ html[data-theme="dark"] .mock-paper-header h3 { color: var(--text) !important; }
   border: 1px solid var(--border-strong);
   box-shadow: var(--shadow);
 }
-.ink-prompt-stage.has-strokes .ink-mini-bar,
-.ink-prompt-stage.annotating-active .ink-mini-bar {
+.ink-prompt-stage.has-strokes .ink-mini-bar {
   display: inline-flex;
 }
 .ink-mini-btn {
@@ -566,18 +791,9 @@ html[data-theme="dark"] .mock-paper-header h3 { color: var(--text) !important; }
 .ink-mini-btn:hover { background: var(--surface-soft); color: var(--text); }
 .ink-mini-btn.danger:hover { background: var(--danger-soft); color: var(--danger); }
 
-/* === LAYER B: Expandable Engineering Scratchpad === */
-.ink-scratch-drawer {
-  display: none;
-  margin: 12px 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--surface);
-  overflow: hidden;
-}
-.ink-scratch-drawer.is-open {
-  display: block;
-  animation: studioFadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+/* === LAYER B: Hidden Scratchpad Holder (shown inside Focus Mode only) === */
+.ink-scratch-holder {
+  display: none !important;
 }
 .ink-sub-header {
   display: flex;
@@ -922,9 +1138,11 @@ html[data-theme="dark"] .wn-canvas-stage {
   bottom: 18px;
   z-index: 1080;
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 5px;
-  max-width: calc(100vw - 20px);
+  width: max-content;
+  max-width: calc(100vw - 16px);
   padding: 6px 9px;
   border-radius: 999px;
   background: var(--surface);
@@ -933,8 +1151,21 @@ html[data-theme="dark"] .wn-canvas-stage {
   user-select: none;
   -webkit-user-select: none;
 }
+.ink-dock.vertical {
+  flex-direction: column;
+  width: auto;
+  max-width: 60px;
+  max-height: calc(100vh - 20px);
+  padding: 8px 6px;
+  border-radius: 26px;
+}
 .ink-dock.collapsed {
   padding: 0;
+  width: 50px;
+  height: 50px;
+  max-width: none;
+  max-height: none;
+  border-radius: 999px;
   border-color: var(--accent);
   background: var(--accent);
 }
@@ -948,18 +1179,32 @@ html[data-theme="dark"] .wn-canvas-stage {
   background: var(--accent);
   color: #fffdf9;
   font-size: 1.25rem;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
   align-items: center;
   justify-content: center;
   box-shadow: 0 6px 20px rgba(20, 83, 73, 0.34);
 }
+.ink-dock-fab:active { cursor: grabbing; }
 .ink-dock.collapsed .ink-dock-fab { display: flex; }
 
 .dock-body {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 5px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dock-body::-webkit-scrollbar { display: none; }
+.ink-dock.vertical .dock-body {
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: calc(100vh - 36px);
 }
 .dock-grip {
   cursor: grab;
@@ -969,6 +1214,11 @@ html[data-theme="dark"] .wn-canvas-stage {
   font-size: 0.92rem;
   line-height: 1;
   border-radius: 8px;
+  flex-shrink: 0;
+}
+.ink-dock.vertical .dock-grip {
+  transform: rotate(90deg);
+  padding: 3px 5px;
 }
 .dock-grip:active { cursor: grabbing; background: var(--surface-soft); }
 .dock-sep {
@@ -976,6 +1226,12 @@ html[data-theme="dark"] .wn-canvas-stage {
   height: 22px;
   background: var(--border);
   margin: 0 1px;
+  flex-shrink: 0;
+}
+.ink-dock.vertical .dock-sep {
+  width: 24px;
+  height: 1px;
+  margin: 2px 0;
 }
 .dock-btn {
   cursor: pointer;
@@ -994,6 +1250,16 @@ html[data-theme="dark"] .wn-canvas-stage {
   justify-content: center;
   gap: 4px;
   white-space: nowrap;
+  flex-shrink: 0;
+}
+.ink-dock.vertical .dock-btn {
+  width: 38px;
+  min-width: 38px;
+  height: 36px;
+  padding: 0;
+}
+.ink-dock.vertical .pen-slot-btn.active {
+  transform: scale(1.06);
 }
 .dock-btn:active { transform: scale(0.93); }
 .dock-btn.active {
@@ -1018,6 +1284,7 @@ html[data-theme="dark"] .wn-canvas-stage {
   cursor: pointer;
   width: 38px;
   height: 38px;
+  flex-shrink: 0;
   border-radius: 999px;
   border: 2px solid var(--border);
   background: var(--surface-soft);
@@ -1379,10 +1646,15 @@ html[data-theme="dark"] .wn-canvas-stage {
     right: 8px;
     bottom: 10px;
     padding: 5px 7px;
-    border-radius: 16px;
+    border-radius: 22px;
+  }
+  .ink-dock.vertical {
+    padding: 7px 5px;
+    border-radius: 22px;
   }
   .dock-btn { height: 34px; padding: 0 7px; font-size: 0.76rem; }
-  .pen-slot-btn { width: 34px; height: 34px; }
+  .ink-dock.vertical .dock-btn { width: 34px; min-width: 34px; height: 34px; padding: 0; }
+  .pen-slot-btn { width: 34px; height: 34px; flex-shrink: 0; }
   .ink-pad-stage { height: 290px; }
   .wn-canvas-stage { height: 170px; }
   .ink-resize-bar { flex-wrap: wrap; padding: 5px 8px; }

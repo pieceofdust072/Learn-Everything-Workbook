@@ -273,3 +273,249 @@ textarea:focus {
   border-color: var(--accent) !important;
   outline: none !important;
 }
+
+/* Printed-Textbook LaTeX Math Typography: one-equation-per-line display layout */
+.answer-content,
+.ans-body,
+.ans-detail {
+  font-size: 0.98rem !important;
+  line-height: 1.88 !important;
+  letter-spacing: 0.01em;
+  padding: 14px 18px 18px !important;
+}
+
+.answer-content p,
+.ans-body p,
+.ans-detail p {
+  margin: 10px 0 !important;
+  line-height: 1.88 !important;
+}
+
+.answer-content ol,
+.answer-content ul,
+.ans-body ol,
+.ans-body ul {
+  margin: 10px 0 12px !important;
+  padding-left: 22px !important;
+}
+
+.answer-content li,
+.ans-body li {
+  margin: 10px 0 !important;
+  line-height: 1.88 !important;
+}
+
+.ans-line-item {
+  margin: 6px 0 !important;
+  line-height: 1.88 !important;
+}
+
+.final-ans,
+.ans-line {
+  font-size: 0.99rem !important;
+  line-height: 1.85 !important;
+  margin: 8px 0 14px !important;
+}
+
+.final-ans-head {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.final-ans-row {
+  display: block;
+  padding: 4px 0 4px 12px;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.03rem !important;
+  line-height: 1.95 !important;
+}
+
+.math {
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.04em !important;
+  letter-spacing: 0.015em;
+  padding: 0 0.16em;
+  color: inherit !important;
+}
+
+.frac {
+  display: inline-flex !important;
+  flex-direction: column !important;
+  vertical-align: middle !important;
+  text-align: center !important;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 0.92em !important;
+  line-height: 1.32 !important;
+  margin: 3px 2px !important;
+  color: inherit !important;
+}
+
+.frac > span:first-child {
+  border-bottom: 1.25px solid currentColor !important;
+  padding: 1px 5px 3px !important;
+}
+
+.frac > span:last-child {
+  padding: 3px 5px 1px !important;
+}
+
+.frac .frac {
+  font-size: 0.9em !important;
+  margin: 2px 2px !important;
+}
+
+.math-block,
+.eq-display {
+  display: block !important;
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.09rem !important;
+  line-height: 1.95 !important;
+  letter-spacing: 0.02em;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 4px 10px !important;
+  margin: 10px 0 12px !important;
+  color: var(--text) !important;
+  text-align: center !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.eq-line {
+  display: block !important;
+  margin: 5px 0 !important;
+  padding: 2px 0 !important;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+:not(pre) > code {
+  font-family: "Cambria Math", "STIX Two Math", "Times New Roman", Georgia, var(--font-sans) !important;
+  font-size: 1.03em !important;
+  font-weight: inherit !important;
+  letter-spacing: 0.015em;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 0.18em !important;
+  color: inherit !important;
+  overflow-wrap: break-word;
+}
+
+.math-block sub,
+.math-block sup,
+.eq-display sub,
+.eq-display sup,
+.math sub,
+.math sup,
+:not(pre) > code sub,
+:not(pre) > code sup {
+  font-size: 0.75em;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+.math-block sup,
+.eq-display sup,
+.math sup,
+:not(pre) > code sup {
+  top: -0.44em;
+}
+
+.math-block sub,
+.eq-display sub,
+.math sub,
+:not(pre) > code sub {
+  bottom: -0.24em;
+}
+
+pre {
+  background: var(--surface-soft) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+}
+
+pre > code {
+  font-family: var(--font-mono, "JetBrains Mono", Consolas, monospace) !important;
+  font-size: 0.9em !important;
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  color: inherit !important;
+}
+
+/* Dark Mode High-Contrast Guardrails across all 8 workbooks */
+html[data-theme="dark"] .ans-line {
+  background: var(--accent-soft) !important;
+  border-left: 3px solid var(--accent) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] .ans-line strong,
+html[data-theme="dark"] .ans-line b {
+  color: #7ee3cf !important;
+}
+
+html[data-theme="dark"] .ans-tip,
+html[data-theme="dark"] .tip,
+html[data-theme="dark"] .errata-note {
+  background: var(--warn-soft) !important;
+  border-color: var(--warn) !important;
+  border-left: 3px solid var(--warn) !important;
+  color: #f3d299 !important;
+}
+
+html[data-theme="dark"] .ans-tip strong,
+html[data-theme="dark"] .ans-tip b,
+html[data-theme="dark"] .tip strong,
+html[data-theme="dark"] .tip b,
+html[data-theme="dark"] .errata-note strong,
+html[data-theme="dark"] .errata-note b {
+  color: #fae2b6 !important;
+}
+
+html[data-theme="dark"] .tip-box {
+  background: var(--accent-soft) !important;
+  border-left: 3px solid var(--accent) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] .topo-box,
+html[data-theme="dark"] .topo-note {
+  background: var(--surface-soft) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] .meta-pill.warn,
+html[data-theme="dark"] .pts-badge,
+html[data-theme="dark"] .badge.errata,
+html[data-theme="dark"] .badge.mock-badge {
+  background: var(--warn-soft) !important;
+  border-color: rgba(217, 148, 56, 0.45) !important;
+  color: #f3d299 !important;
+}
+
+html[data-theme="dark"] .badge.gap,
+html[data-theme="dark"] .badge.p-badge,
+html[data-theme="dark"] .type-badge,
+html[data-theme="dark"] .pill-todo {
+  background: var(--surface-soft) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.03) !important;
+  color: var(--text) !important;
+}
+
+html[data-theme="dark"] .total-row td,
+html[data-theme="dark"] tr.total-row td {
+  background: var(--accent-soft) !important;
+  color: var(--text) !important;
+}

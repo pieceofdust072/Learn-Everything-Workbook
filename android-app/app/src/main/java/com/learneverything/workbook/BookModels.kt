@@ -17,7 +17,8 @@ data class LocalBook(
     val storageKey: String,
     val updatedAt: String,
     val syncedAtMillis: Long,
-    val source: String // "lan" or "local"
+    val source: String, // "lan" or "local"
+    val contentSha256: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -26,6 +27,7 @@ data class LocalBook(
         put("subtitle", subtitle)
         put("filename", filename)
         put("sha256", sha256)
+        put("contentSha256", contentSha256)
         put("size", size)
         put("cards", cards)
         put("storageKey", storageKey)
@@ -47,7 +49,8 @@ data class LocalBook(
             storageKey = obj.optString("storageKey", ""),
             updatedAt = obj.optString("updatedAt", ""),
             syncedAtMillis = obj.optLong("syncedAtMillis", System.currentTimeMillis()),
-            source = obj.optString("source", "lan")
+            source = obj.optString("source", "lan"),
+            contentSha256 = obj.optString("contentSha256", "")
         )
     }
 }
@@ -56,7 +59,9 @@ data class SyncResult(
     val updatedCount: Int,
     val upToDateCount: Int,
     val totalCount: Int,
-    val books: List<LocalBook>
+    val books: List<LocalBook>,
+    val runtimeUpdatedCount: Int = 0,
+    val runtimeWireBytes: Long = 0L
 )
 
 data class StateSyncResult(

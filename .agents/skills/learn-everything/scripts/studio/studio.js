@@ -61,6 +61,7 @@
     dark: false,
     collapsed: false,
     grid: 'dot',            /* dot | square | ruled | blank */
+    dockOrient: 'horizontal', /* horizontal | vertical */
     dockPos: null,          /* { left, top } */
     focusSplitH: 46,        /* landscape left pane % (22..78) */
     focusSplitV: 40         /* portrait top pane % (22..76) */
@@ -91,6 +92,7 @@
         if (typeof p[k] === 'boolean') prefs[k] = p[k];
       });
       if (p.grid) prefs.grid = p.grid;
+      if (p.dockOrient === 'horizontal' || p.dockOrient === 'vertical') prefs.dockOrient = p.dockOrient;
       if (p.dockPos && typeof p.dockPos.left === 'number') prefs.dockPos = p.dockPos;
       if (typeof p.focusSplitH === 'number' && p.focusSplitH >= 22 && p.focusSplitH <= 78) prefs.focusSplitH = p.focusSplitH;
       if (typeof p.focusSplitV === 'number' && p.focusSplitV >= 22 && p.focusSplitV <= 76) prefs.focusSplitV = p.focusSplitV;
@@ -448,7 +450,6 @@
   /* 6. Surface Engine */
   var surfaces = {};
   var lastActiveSurface = null;
-  var activeAnnotateCard = null;
   var activeLassoSurface = null;
   var eraserRing = document.createElement('div');
   eraserRing.className = 'eraser-ring';
@@ -752,20 +753,6 @@
     }
   };
 
-  Surface.prototype.maybeAutoExpandForStroke = function (stroke) {
-    if (this.normalized || !stroke || !stroke.p || !stroke.p.length || !this.h) return;
-    var maxY = -Infinity;
-    for (var i = 0; i < stroke.p.length; i++) {
-      var pt = this.toCanvasPt(stroke.p[i], stroke);
-      if (pt.y > maxY) maxY = pt.y;
-    }
-    var screenY = (maxY - this.vy) * this.vz;
-    if (screenY > this.h - 68) {
-      var step = this.kind === 'wrong' ? 160 : 220;
-      this.advancePage(step, false);
-    }
-  };
-
   Surface.prototype.mount = function () {
     if (this.canvas) { this.resizeIfNeeded(); return; }
     var c = document.createElement('canvas');
@@ -998,7 +985,7 @@
   Surface.prototype.shouldAcceptPointer = function (e) {
     if (e.pointerType === 'pen') return true;
     if (e.pointerType === 'mouse' && e.button === 0) {
-      if (this.kind === 'overlay') return !prefs.penOnly || this.stage.classList.contains('annotating-active');
+      if (this.kind === 'overlay') return !prefs.penOnly;
       return true;
     }
     if (e.pointerType === 'touch') return !prefs.penOnly;
@@ -1610,7 +1597,6 @@
         this.pushUndo({ op: 'add', stroke: sh });
         this.drawStroke(this.ctx, sh);
         this.commitSave();
-        this.maybeAutoExpandForStroke(sh);
       }
       return;
     }
@@ -1649,7 +1635,6 @@
       this.ctx.restore();
     }
     this.commitSave();
-    this.maybeAutoExpandForStroke(committed);
   };
 
   /* Global single-dispatch pointermove/up/cancel */
@@ -1777,9 +1762,6 @@
     '<div class="focus-topbar">' +
       '<span class="focus-title" id="focus-title">专注精写工作台</span>' +
       '<div class="focus-controls">' +
-        '<button type="button" class="ink-sub-btn" data-fzoom="1">100%</button>' +
-        '<button type="button" class="ink-sub-btn" data-fzoom="1.35">135%</button>' +
-        '<button type="button" class="ink-sub-btn" data-fzoom="1.75">175%</button>' +
         '<button type="button" class="ink-sub-btn" data-ftab="scratch">📝 草稿纸</button>' +
         '<button type="button" class="ink-sub-btn" data-ftab="wrong">🩺 错因板</button>' +
         '<button type="button" class="ink-sub-btn" data-fact="ans">👀 答案</button>' +
@@ -1802,12 +1784,9 @@
         '<div class="focus-pad-host" id="focus-pad-slot"></div>' +
         '<div class="focus-vp-bar" id="focus-vp-bar">' +
           '<div class="ink-vp-group">' +
-            '<button type="button" class="ink-vp-btn" data-fvp="out" title="缩小画布视野">－</button>' +
-            '<button type="button" class="ink-vp-btn" data-fvp="reset" id="focus-vp-zoom" title="重置为 100% 起点">100%</button>' +
-            '<button type="button" class="ink-vp-btn" data-fvp="in" title="放大画布精写">＋</button>' +
             '<button type="button" class="ink-vp-btn" data-fvp="fit" id="focus-vp-fit" title="缩放并定位以查看全部笔记">⊡ 全览</button>' +
           '</div>' +
-          '<span class="focus-vp-tip">单指滑动漫游 · 双指捏合缩放 · 触底自动续页</span>' +
+          '<span class="focus-vp-tip">单指滑动漫游 · 双指捏合缩放</span>' +
           '<div class="ink-vp-group">' +
             '<button type="button" class="ink-vp-btn" data-fvp="up" title="画布视野上移">↑ 上移</button>' +
             '<button type="button" class="ink-vp-btn" data-fvp="down" title="画布视野下移续页">↓ 续页</button>' +
@@ -1852,13 +1831,7 @@
   function syncFocusVpBar() {
     var surf = activeFocusPadSurface();
     if (!surf) return;
-    var zBtn = document.getElementById('focus-vp-zoom');
     var fitBtn = document.getElementById('focus-vp-fit');
-    if (zBtn) {
-      var pct = Math.round(surf.vz * 100);
-      zBtn.textContent = pct + '%';
-      zBtn.classList.toggle('is-zoomed', Math.abs(surf.vz - 1) > 0.02 || surf.vx > 2 || surf.vy > 2);
-    }
     if (fitBtn) {
       fitBtn.classList.toggle('has-overflow', surf.hasOffscreenStrokes());
     }
@@ -2043,6 +2016,7 @@
 
     applyFocusSplit();
     focusModal.classList.add('open');
+    if (window.__lePageInk) window.__lePageInk.setVisible(false);
     document.body.style.overflow = 'hidden';
     focusState.promptBaseW = 0;
     setFocusZoom(1, false);
@@ -2084,6 +2058,7 @@
       focusState.phAns.remove();
     }
     focusModal.classList.remove('open');
+    if (window.__lePageInk) window.__lePageInk.setVisible(true);
     document.body.style.overflow = '';
     focusState.ctrl = null;
     requestAnimationFrame(function () {
@@ -2096,12 +2071,14 @@
   focusModal.addEventListener('click', function (e) {
     var btn = e.target.closest('button');
     if (!btn || !focusState.ctrl) return;
-    if (btn.hasAttribute('data-fzoom')) setFocusZoom(parseFloat(btn.getAttribute('data-fzoom')), true);
-    else if (btn.hasAttribute('data-ftab')) showFocusTab(btn.getAttribute('data-ftab'));
+    if (btn.hasAttribute('data-ftab')) showFocusTab(btn.getAttribute('data-ftab'));
     else if (btn.getAttribute('data-fact') === 'close') closeFocusStudio();
     else if (btn.getAttribute('data-fact') === 'ans') {
       var ans = document.getElementById('focus-ans-slot').querySelector('details.answer-box');
-      if (ans) ans.open = !ans.open;
+      if (ans) {
+        ans.open = !ans.open;
+        if (ans.open) formatAnswerEquations(ans);
+      }
     } else if (btn.hasAttribute('data-fgrid')) {
       cycleGridStyle();
     } else if (btn.hasAttribute('data-fundo')) {
@@ -2114,10 +2091,7 @@
       var act = btn.getAttribute('data-fvp');
       var vpSurf = activeFocusPadSurface();
       if (!vpSurf) return;
-      if (act === 'in') vpSurf.zoomAround(vpSurf.vz * 1.25);
-      else if (act === 'out') vpSurf.zoomAround(vpSurf.vz / 1.25);
-      else if (act === 'reset') vpSurf.resetViewport();
-      else if (act === 'fit') vpSurf.fitStrokesInView();
+      if (act === 'fit') vpSurf.fitStrokesInView();
       else if (act === 'up') vpSurf.setViewport(vpSurf.vx, Math.max(0, vpSurf.vy - Math.round((vpSurf.h * 0.45) / vpSurf.vz)), vpSurf.vz, true);
       else if (act === 'down') vpSurf.advancePage(Math.round(vpSurf.h * 0.45), true);
     }
@@ -2127,13 +2101,381 @@
   });
 
   /* 10. Upgrade Every Card with Layers A / B / C + Focus Studio Button */
+
+  /* 10a. LaTeX-Style One-Equation-Per-Line Solution Formatter (Lazy per answer-box) */
+  function countParenDelta(str) {
+    var d = 0;
+    for (var i = 0; i < str.length; i++) {
+      var ch = str.charAt(i);
+      if (ch === '(' || ch === '（' || ch === '[' || ch === '【') d++;
+      else if (ch === ')' || ch === '）' || ch === ']' || ch === '】') d--;
+    }
+    return d;
+  }
+
+  function splitNodesAtTopLevel(nodes, splitRe, keepMatchAsPrefix) {
+    var parts = [[]];
+    var depth = 0;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.nodeType !== 3) {
+        parts[parts.length - 1].push(n);
+        depth = Math.max(0, depth + countParenDelta(n.textContent || ''));
+        continue;
+      }
+      var txt = n.nodeValue || '';
+      var cursor = 0;
+      var scanDepth = depth;
+      for (var k = 0; k < txt.length; k++) {
+        var ch = txt.charAt(k);
+        if (ch === '(' || ch === '（' || ch === '[' || ch === '【') { scanDepth++; continue; }
+        if (ch === ')' || ch === '）' || ch === ']' || ch === '】') { scanDepth = Math.max(0, scanDepth - 1); continue; }
+        if (scanDepth !== 0) continue;
+        var rest = txt.slice(k);
+        var m = splitRe.exec(rest);
+        if (m && m.index === 0) {
+          var before = txt.slice(cursor, k);
+          if (before) parts[parts.length - 1].push(document.createTextNode(before));
+          var matched = m[0];
+          if (keepMatchAsPrefix === 'prefix') {
+            var nextPart = [];
+            var normPrefix = (matched === 'implies' || matched === '⟹') ? '⇒ ' : (matched + ' ');
+            nextPart.push(document.createTextNode(normPrefix));
+            parts.push(nextPart);
+          } else if (keepMatchAsPrefix === 'suffix') {
+            parts[parts.length - 1].push(document.createTextNode(matched));
+            parts.push([]);
+          } else {
+            parts.push([]);
+          }
+          cursor = k + matched.length;
+          k = cursor - 1;
+        }
+      }
+      var tail = txt.slice(cursor);
+      if (tail) parts[parts.length - 1].push(document.createTextNode(tail));
+      depth = scanDepth;
+    }
+    return parts;
+  }
+
+  function nodesPlainText(nodes) {
+    var out = '';
+    for (var i = 0; i < nodes.length; i++) out += (nodes[i].textContent || '');
+    return out;
+  }
+
+  function hasElementDescendant(nodes, selector) {
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i];
+      if (n.nodeType === 1 && ((n.matches && n.matches(selector)) || (n.querySelector && n.querySelector(selector)))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function trimNodesPunct(nodes, trimLeading, trimTrailing) {
+    var arr = nodes.slice();
+    while (arr.length && arr[0].nodeType === 3) {
+      var s0 = arr[0].nodeValue.replace(trimLeading ? /^[\s\u00a0，,；;。]+/ : /^[\s\u00a0]+/, '');
+      if (!s0) arr.shift();
+      else { arr[0] = document.createTextNode(s0); break; }
+    }
+    while (arr.length && arr[arr.length - 1].nodeType === 3) {
+      var s1 = arr[arr.length - 1].nodeValue.replace(trimTrailing ? /[\s\u00a0，,；;。]+$/ : /[\s\u00a0]+$/, '');
+      if (!s1) arr.pop();
+      else { arr[arr.length - 1] = document.createTextNode(s1); break; }
+    }
+    return arr;
+  }
+
+  function buildEqDisplay(nodes) {
+    var wrap = document.createElement('div');
+    wrap.className = 'eq-display';
+    /* Split chained derivations (⇒ / ⟹ / implies / ； / ;) into one equation per line */
+    var stepParts = splitNodesAtTopLevel(nodes, /^(?:⇒|⟹|\bimplies\b)/, 'prefix');
+    var allLines = [];
+    stepParts.forEach(function (part) {
+      var semiParts = splitNodesAtTopLevel(part, /^[；;]/, 'drop');
+      semiParts.forEach(function (sp) {
+        /* If comma separates 2 independent equations (both sides have '=' or '≈'), split too */
+        var commaParts = splitNodesAtTopLevel(sp, /^[，,]/, 'drop');
+        if (commaParts.length >= 2) {
+          var eqSides = 0;
+          for (var c = 0; c < commaParts.length; c++) {
+            if (/[=≈≤≥]/.test(nodesPlainText(commaParts[c]))) eqSides++;
+          }
+          if (eqSides >= 2) {
+            commaParts.forEach(function (cp) { allLines.push(cp); });
+            return;
+          }
+        }
+        allLines.push(sp);
+      });
+    });
+    allLines.forEach(function (lineNodes) {
+      var cleaned = trimNodesPunct(lineNodes, false, true);
+      if (!nodesPlainText(cleaned).trim()) return;
+      var row = document.createElement('span');
+      row.className = 'eq-line';
+      cleaned.forEach(function (n) { row.appendChild(n); });
+      wrap.appendChild(row);
+    });
+    return wrap.childNodes.length ? wrap : null;
+  }
+
+  function isStandaloneMathElement(el) {
+    var txt = (el.textContent || '').trim();
+    if (!txt) return false;
+    var hasFrac = !!(el.querySelector && el.querySelector('.frac'));
+    var relMatches = txt.match(/[=≈⇒≤≥∝]/g);
+    var relCount = relMatches ? relMatches.length : 0;
+    if (hasFrac && (relCount >= 1 || txt.length >= 8)) return true;
+    if (relCount >= 2) return true;
+    var hasAlg = /[+\-−×÷/·∫∑√]|(?:sin|cos|tan|log|ln|lg)\b/.test(txt);
+    if (relCount >= 1 && hasAlg && txt.length >= 12) return true;
+    if (relCount >= 1 && txt.length >= 20) return true;
+    return false;
+  }
+
+  function stripParenText(str) {
+    return str.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '');
+  }
+
+  function isRawEquationSegment(segNodes) {
+    var txt = nodesPlainText(segNodes).trim();
+    if (!txt || txt.length < 6) return false;
+    var hasFrac = hasElementDescendant(segNodes, '.frac');
+    var relMatches = txt.match(/[=≈⇒≤≥∝]/g);
+    var relCount = relMatches ? relMatches.length : 0;
+    if (!hasFrac && relCount === 0) return false;
+    var stripped = stripParenText(txt);
+    var cjk = stripped.match(/[\u4e00-\u9fff]/g);
+    var cjkCount = cjk ? cjk.length : 0;
+    if (cjkCount > 4) return false;
+    if (hasFrac && (relCount >= 1 || txt.length >= 8)) return true;
+    if (relCount >= 2) return true;
+    var hasAlg = /[+\-−×÷/·∫∑√]|(?:sin|cos|tan|log|ln|lg)\b/.test(txt);
+    if (relCount >= 1 && hasAlg && txt.length >= 11) return true;
+    if (relCount >= 1 && txt.length >= 18) return true;
+    return false;
+  }
+
+  function extractLeadInFromSegment(segNodes) {
+    if (!segNodes.length || segNodes[0].nodeType !== 3) return null;
+    var val = segNodes[0].nodeValue || '';
+    var m = val.match(/^([\s\u00a0]*(?:[•·]\s*)?(?:移项得|化简得|联立得|代入得|由此得|从而得|整理得|解得|求得|可得|得|故|则|即|其中|因此|所以|由\s*[A-Za-z0-9\u4e00-\u9fff]{1,6}\s*得)[：:\s]*)/);
+    if (!m) return null;
+    var leadText = m[1];
+    var restText = val.slice(leadText.length);
+    var restNodes = segNodes.slice(1);
+    if (restText) restNodes.unshift(document.createTextNode(restText));
+    if (!isRawEquationSegment(restNodes)) return null;
+    return { lead: document.createTextNode(leadText.trimEnd() + ' '), eqNodes: restNodes };
+  }
+
+  function formatInlineContainer(blk) {
+    /* 1. Promote qualifying <span class="math"> / <code> at top-level (outside parens) */
+    var rawChildren = Array.prototype.slice.call(blk.childNodes);
+    var outNodes = [];
+    var depth = 0;
+
+    function flushProseRun(runNodes) {
+      if (!runNodes.length) return;
+      var runTxt = nodesPlainText(runNodes);
+      var hasMathTrigger = hasElementDescendant(runNodes, '.frac') || /[=≈⇒≤≥∝]/.test(runTxt);
+      if (!hasMathTrigger) {
+        runNodes.forEach(function (n) { outNodes.push(n); });
+        return;
+      }
+      /* Split raw prose+equation run at top-level Chinese clause boundaries */
+      var byColon = splitNodesAtTopLevel(runNodes, /^[：]/, 'suffix');
+      var segments = [];
+      byColon.forEach(function (part) {
+        var bySemi = splitNodesAtTopLevel(part, /^[；。]/, 'suffix');
+        bySemi.forEach(function (sp) {
+          var byTrans = splitNodesAtTopLevel(
+            sp,
+            /^，(?=(?:其中|故|得|即|因此|所以|由|代入|化简|解得|则|可得|于是|从而|又|且|再|联立|移项|取|令|将|求得))/,
+            'drop'
+          );
+          byTrans.forEach(function (tp) { segments.push(tp); });
+        });
+      });
+
+      segments.forEach(function (seg) {
+        var trimmed = trimNodesPunct(seg, false, false);
+        if (!trimmed.length) return;
+        if (isRawEquationSegment(trimmed)) {
+          var eqBlock = buildEqDisplay(trimmed);
+          if (eqBlock) { outNodes.push(eqBlock); return; }
+        }
+        var splitLead = extractLeadInFromSegment(trimmed);
+        if (splitLead) {
+          outNodes.push(splitLead.lead);
+          var eqBlock2 = buildEqDisplay(splitLead.eqNodes);
+          if (eqBlock2) { outNodes.push(eqBlock2); return; }
+        }
+        trimmed.forEach(function (n) { outNodes.push(n); });
+      });
+    }
+
+    var proseRun = [];
+    for (var i = 0; i < rawChildren.length; i++) {
+      var child = rawChildren[i];
+      if (child.nodeType === 1 && (child.classList.contains('math-block') || child.classList.contains('eq-display'))) {
+        flushProseRun(proseRun);
+        proseRun = [];
+        outNodes.push(child);
+        continue;
+      }
+      var isMathEl = child.nodeType === 1 && (
+        child.classList.contains('math') ||
+        child.tagName === 'CODE' ||
+        (child.tagName === 'STRONG' && child.childNodes.length === 1 && child.firstChild.nodeType === 1 && child.firstChild.classList.contains('math'))
+      );
+      if (isMathEl && depth === 0 && isStandaloneMathElement(child)) {
+        flushProseRun(proseRun);
+        proseRun = [];
+        var innerNodes = (child.tagName === 'CODE' || child.classList.contains('math'))
+          ? Array.prototype.slice.call(child.childNodes)
+          : [child];
+        var eqEl = buildEqDisplay(innerNodes);
+        if (eqEl) outNodes.push(eqEl);
+        else outNodes.push(child);
+        continue;
+      }
+      proseRun.push(child);
+      depth = Math.max(0, depth + countParenDelta(child.textContent || ''));
+    }
+    flushProseRun(proseRun);
+
+    /* 2. Remove orphan punctuation/bullet markers sitting right next to promoted .eq-display blocks */
+    var finalNodes = [];
+    for (var j = 0; j < outNodes.length; j++) {
+      var cur = outNodes[j];
+      var prevIsEq = finalNodes.length > 0 && finalNodes[finalNodes.length - 1].nodeType === 1 &&
+        (finalNodes[finalNodes.length - 1].classList.contains('eq-display') || finalNodes[finalNodes.length - 1].classList.contains('math-block'));
+      var nextIsEq = (j + 1 < outNodes.length) && outNodes[j + 1].nodeType === 1 &&
+        (outNodes[j + 1].classList.contains('eq-display') || outNodes[j + 1].classList.contains('math-block'));
+      if (cur.nodeType === 3) {
+        var tv = cur.nodeValue || '';
+        if ((prevIsEq || nextIsEq) && /^[\s\u00a0，,；;。\.、]+$/.test(tv)) continue;
+        /* Drop standalone bullet/colon/dash sitting alone with no prose before an equation */
+        if (nextIsEq && (finalNodes.length === 0 || prevIsEq) && /^[\s\u00a0]*(?:[•·\-–—:：]|(?:\d+\s*[\.、]\s*[-–—]?))[\s\u00a0]*$/.test(tv)) {
+          /* If it's a step number like "3. ", prepend it onto the equation's first line instead of leaving an orphan line */
+          var numMatch = tv.match(/^\s*(\d+\s*[\.、])\s*$/);
+          if (numMatch && outNodes[j + 1].firstChild) {
+            outNodes[j + 1].firstChild.insertBefore(document.createTextNode(numMatch[1] + ' '), outNodes[j + 1].firstChild.firstChild);
+          }
+          continue;
+        }
+        if (prevIsEq) tv = tv.replace(/^[\s\u00a0]*[，,；;。:：][\s\u00a0]*/, '');
+        if (nextIsEq) tv = tv.replace(/[\s\u00a0]*[，,；;][\s\u00a0]*$/, '');
+        if (!tv) continue;
+        cur = document.createTextNode(tv);
+      }
+      finalNodes.push(cur);
+    }
+
+    blk.innerHTML = '';
+    finalNodes.forEach(function (n) { blk.appendChild(n); });
+  }
+
+  function formatAnswerEquations(ansBox) {
+    var body = ansBox && ansBox.querySelector('.answer-content, .ans-body');
+    if (!body || body.getAttribute('data-eq-formatted') === '1') return;
+    body.setAttribute('data-eq-formatted', '1');
+
+    /* Step 1: Split multi-step .math-block derivations into one-equation-per-line stacks */
+    Array.prototype.slice.call(body.querySelectorAll('.math-block')).forEach(function (mb) {
+      var eq = buildEqDisplay(Array.prototype.slice.call(mb.childNodes));
+      if (eq) {
+        mb.innerHTML = '';
+        while (eq.firstChild) mb.appendChild(eq.firstChild);
+        mb.classList.add('eq-display');
+      }
+    });
+
+    /* Step 2: Split multi-part .final-ans onto clean per-item lines */
+    Array.prototype.slice.call(body.querySelectorAll('.final-ans')).forEach(function (fa) {
+      var parts = splitNodesAtTopLevel(Array.prototype.slice.call(fa.childNodes), /^[；;]/, 'drop');
+      if (parts.length < 2) return;
+      var eqCount = 0;
+      parts.forEach(function (p) {
+        var pt = nodesPlainText(p);
+        if (/[=≈]/.test(pt) || hasElementDescendant(p, '.frac') || /^[（(]?[1-9①-⑨]/.test(pt.trim())) eqCount++;
+      });
+      if (eqCount < 2) return;
+      var headLead = null;
+      if (parts[0].length && parts[0][0].nodeType === 3) {
+        var hm = parts[0][0].nodeValue.match(/^(\s*✅?\s*标准答案[：:]\s*)/);
+        if (hm) {
+          headLead = hm[1].trim();
+          var rest0 = parts[0][0].nodeValue.slice(hm[1].length);
+          if (rest0) parts[0][0] = document.createTextNode(rest0);
+          else parts[0].shift();
+        }
+      }
+      fa.innerHTML = '';
+      if (headLead) {
+        var hDiv = document.createElement('div');
+        hDiv.className = 'final-ans-head';
+        hDiv.textContent = headLead;
+        fa.appendChild(hDiv);
+      }
+      parts.forEach(function (p) {
+        var cleaned = trimNodesPunct(p, false, true);
+        if (!nodesPlainText(cleaned).trim()) return;
+        var row = document.createElement('div');
+        row.className = 'final-ans-row';
+        cleaned.forEach(function (n) { row.appendChild(n); });
+        fa.appendChild(row);
+      });
+    });
+
+    /* Step 3: Turn <br>-separated derivation lines inside li/p/.ans-detail into clean blocks */
+    Array.prototype.slice.call(body.querySelectorAll('li, p, .ans-detail')).forEach(function (el) {
+      if (el.closest('table, svg, pre, .math-block, .eq-display')) return;
+      var hasDirectBr = false;
+      for (var i = 0; i < el.childNodes.length; i++) {
+        if (el.childNodes[i].nodeType === 1 && el.childNodes[i].tagName === 'BR') { hasDirectBr = true; break; }
+      }
+      if (!hasDirectBr) return;
+      var groups = [[]];
+      Array.prototype.slice.call(el.childNodes).forEach(function (n) {
+        if (n.nodeType === 1 && n.tagName === 'BR') groups.push([]);
+        else groups[groups.length - 1].push(n);
+      });
+      el.innerHTML = '';
+      groups.forEach(function (grp) {
+        var cleaned = trimNodesPunct(grp, false, false);
+        if (!cleaned.length || !nodesPlainText(cleaned).trim()) return;
+        var lineDiv = document.createElement('div');
+        lineDiv.className = 'ans-line-item';
+        cleaned.forEach(function (n) { lineDiv.appendChild(n); });
+        el.appendChild(lineDiv);
+      });
+    });
+
+    /* Step 4: Lift equations inside every leaf prose container to centered LaTeX display lines */
+    Array.prototype.slice.call(body.querySelectorAll('.ans-line-item, p, li, .ans-detail')).forEach(function (blk) {
+      if (blk.closest('table, svg, pre, .math-block, .eq-display, .final-ans')) return;
+      if (blk.querySelector('.ans-line-item, p, ul, ol, table, figure')) return;
+      formatInlineContainer(blk);
+    });
+  }
+
   var cardCtrlMap = {};
 
   function updateCaptureClasses() {
     Object.keys(cardCtrlMap).forEach(function (qid) {
       var ctrl = cardCtrlMap[qid];
       var fingerOpen = !prefs.penOnly;
-      ctrl.overlayHost.classList.toggle('ink-capture', ctrl.overlayActive || fingerOpen);
+      /* Outside Focus Mode, full-page PageInk handles all writing without blocking scroll */
+      var inFocus = (focusState.ctrl === ctrl);
+      ctrl.overlayHost.classList.toggle('ink-capture', inFocus && fingerOpen);
       ctrl.scratchStage.classList.toggle('ink-capture', fingerOpen);
       ctrl.wrongStage.classList.toggle('ink-capture', fingerOpen);
     });
@@ -2208,9 +2550,6 @@
   function buildResizeBarHTML(defaultH) {
     return '<div class="ink-resize-bar">' +
       '<div class="ink-vp-group">' +
-        '<button type="button" class="ink-vp-btn" data-vp="out" title="缩小画布视野">－</button>' +
-        '<button type="button" class="ink-vp-btn" data-vp="reset" title="恢复 100% 起点">100%</button>' +
-        '<button type="button" class="ink-vp-btn" data-vp="in" title="放大画布精写">＋</button>' +
         '<button type="button" class="ink-vp-btn" data-vp="fit" title="缩放查看全部笔记">⊡ 全览</button>' +
       '</div>' +
       '<div class="ink-resize-grip" title="上下拖拽自由调节画布高度（双击贴合内容高度）">' +
@@ -2224,17 +2563,11 @@
   }
 
   function wireResizeBar(barEl, surf) {
-    var zBtn = barEl.querySelector('[data-vp="reset"]');
     var fitBtn = barEl.querySelector('[data-vp="fit"]');
     var gripEl = barEl.querySelector('.ink-resize-grip');
     var readoutEl = barEl.querySelector('.ink-resize-readout');
 
     function syncBar() {
-      var pct = Math.round(surf.vz * 100);
-      if (zBtn) {
-        zBtn.textContent = pct + '%';
-        zBtn.classList.toggle('is-zoomed', Math.abs(surf.vz - 1) > 0.02 || surf.vx > 2 || surf.vy > 2);
-      }
       if (fitBtn) fitBtn.classList.toggle('has-overflow', surf.hasOffscreenStrokes());
       if (readoutEl) {
         var hNow = surf.customHeight || surf.stage.clientHeight || surf.defaultH;
@@ -2248,10 +2581,7 @@
       if (!btn) return;
       var act = btn.getAttribute('data-vp');
       surf.mount();
-      if (act === 'in') surf.zoomAround(surf.vz * 1.25);
-      else if (act === 'out') surf.zoomAround(surf.vz / 1.25);
-      else if (act === 'reset') surf.resetViewport();
-      else if (act === 'fit') surf.fitStrokesInView();
+      if (act === 'fit') surf.fitStrokesInView();
       else if (act === 'more') surf.advancePage();
     });
 
@@ -2412,6 +2742,12 @@
     var cardTop = card.querySelector('.card-top');
     var toggles = card.querySelector('.card-toggles');
     var ansBox = card.querySelector('details.answer-box');
+    if (ansBox) {
+      ansBox.addEventListener('toggle', function () {
+        if (ansBox.open) formatAnswerEquations(ansBox);
+      });
+      if (ansBox.open) formatAnswerEquations(ansBox);
+    }
     var wrongCheck = card.querySelector('.wrong-check');
 
     /* Wrap prompt & figures cleanly (leaving .card-top, .video-jump, .answer-box outside) */
@@ -2442,24 +2778,14 @@
       '<button type="button" class="ink-mini-btn danger" data-act="clear" title="清空本题题图批注">🗑</button>';
     stage.appendChild(miniBar);
 
-    /* Layer B: Expandable Engineering Scratchpad */
-    var scratchDrawer = document.createElement('div');
-    scratchDrawer.className = 'ink-scratch-drawer';
-    scratchDrawer.innerHTML =
-      '<div class="ink-sub-header">' +
-        '<span>📝 本题草稿演算纸</span>' +
-        '<div class="ink-sub-actions">' +
-          '<button type="button" class="ink-sub-btn" data-act="grid">切换底纹</button>' +
-          '<button type="button" class="ink-sub-btn" data-act="focus">⛶ 全屏分栏</button>' +
-          '<button type="button" class="ink-sub-btn" data-act="undo">↩ 撤销</button>' +
-          '<button type="button" class="ink-sub-btn danger" data-act="clear">🗑 清空</button>' +
-          '<button type="button" class="ink-sub-btn" data-act="close">收起</button>' +
-        '</div>' +
-      '</div>' +
+    /* Layer B: Hidden Scratchpad Holder (used inside Focus Mode only; preserves ::scratch IDB ink) */
+    var scratchHolder = document.createElement('div');
+    scratchHolder.className = 'ink-scratch-holder';
+    scratchHolder.style.display = 'none';
+    scratchHolder.innerHTML =
       '<div class="ink-pad-stage">' +
-        '<div class="ink-pad-hint">手写笔直接落笔 · 底部手柄自由拖高（双击贴合）· 触底自动续页 · 双指捏合缩放/平移</div>' +
-      '</div>' +
-      buildResizeBarHTML(360);
+        '<div class="ink-pad-hint">手写笔直接落笔 · 单指滑动漫游 · 双指捏合缩放</div>' +
+      '</div>';
 
     /* Layer C: Wrong-Reason Reflection & Stylus Pad */
     var wrongPanel = document.createElement('div');
@@ -2493,32 +2819,21 @@
       '</div>';
 
     if (ansBox && ansBox.parentNode === card) {
-      card.insertBefore(scratchDrawer, ansBox);
+      card.insertBefore(scratchHolder, ansBox);
       card.insertBefore(wrongPanel, ansBox);
     } else {
-      card.appendChild(scratchDrawer);
+      card.appendChild(scratchHolder);
       card.appendChild(wrongPanel);
     }
 
-    var scratchStage = scratchDrawer.querySelector('.ink-pad-stage');
-    var scratchResizeBar = scratchDrawer.querySelector('.ink-resize-bar');
+    var scratchStage = scratchHolder.querySelector('.ink-pad-stage');
     var wrongStage = wrongPanel.querySelector('.wn-canvas-stage');
     var wrongResizeBar = wrongPanel.querySelector('.ink-resize-bar');
     var wnTextarea = wrongPanel.querySelector('.wn-text');
     var wnTagEls = Array.prototype.slice.call(wrongPanel.querySelectorAll('.wn-tag'));
     var wnMasteryEls = Array.prototype.slice.call(wrongPanel.querySelectorAll('.wn-m-btn'));
 
-    /* Card Action Pills */
-    var btnOverlay = document.createElement('button');
-    btnOverlay.type = 'button';
-    btnOverlay.className = 'studio-card-btn';
-    btnOverlay.innerHTML = '✏️ 批注<span class="ink-dot"></span>';
-
-    var btnScratch = document.createElement('button');
-    btnScratch.type = 'button';
-    btnScratch.className = 'studio-card-btn';
-    btnScratch.innerHTML = '📝 草稿<span class="ink-dot"></span>';
-
+    /* Card Action Pills (Small questions: write directly anywhere via PageInk; Big questions: Focus Mode) */
     var btnWrongNote = document.createElement('button');
     btnWrongNote.type = 'button';
     btnWrongNote.className = 'studio-card-btn wrong-btn';
@@ -2527,27 +2842,26 @@
     var btnFocus = document.createElement('button');
     btnFocus.type = 'button';
     btnFocus.className = 'studio-card-btn focus-btn';
-    btnFocus.textContent = '⛶ 专注';
-    btnFocus.title = '打开平板全屏分栏专注精写工作台（支持放大题图）';
+    btnFocus.innerHTML = '⛶ 专注<span class="ink-dot"></span>';
+    btnFocus.title = '大题专用：打开全屏分栏专注精写工作台（含草稿纸与错因板）';
 
     if (toggles) {
-      toggles.appendChild(btnOverlay);
-      toggles.appendChild(btnScratch);
       toggles.appendChild(btnWrongNote);
       toggles.appendChild(btnFocus);
     }
 
     var ctrl = {
       qid: qid, card: card, stage: stage, overlayHost: overlayHost,
-      scratchDrawer: scratchDrawer, scratchStage: scratchStage,
+      scratchHolder: scratchHolder, scratchStage: scratchStage,
       wrongPanel: wrongPanel, wrongStage: wrongStage,
-      btnOverlay: btnOverlay, btnScratch: btnScratch, btnWrongNote: btnWrongNote,
-      overlayActive: false
+      btnWrongNote: btnWrongNote, btnFocus: btnFocus
     };
 
     function refreshDots() {
-      btnOverlay.classList.toggle('has-data', ctrl.sOverlay.hasStrokes());
-      btnScratch.classList.toggle('has-data', ctrl.sScratch.hasStrokes());
+      var hasPage = window.__lePageInk ? window.__lePageInk.cardHasStrokes(qid) : false;
+      var hasAnnot = ctrl.sOverlay.hasStrokes() || hasPage;
+      stage.classList.toggle('has-strokes', hasAnnot);
+      btnFocus.classList.toggle('has-data', ctrl.sScratch.hasStrokes());
       var entry = wrongMeta[qid];
       var hasWrongData = ctrl.sWrong.hasStrokes() ||
         (entry && ((entry.tags && entry.tags.length > 0) || (entry.text && entry.text.trim().length > 0)));
@@ -2557,7 +2871,7 @@
     ctrl.sOverlay = new Surface({ qid: qid, kind: 'overlay', host: overlayHost, stage: stage, card: card, onChange: refreshDots });
     ctrl.sScratch = new Surface({ qid: qid, kind: 'scratch', host: scratchStage, stage: scratchStage, card: card, onChange: refreshDots });
     ctrl.sWrong = new Surface({ qid: qid, kind: 'wrong', host: wrongStage, stage: wrongStage, card: card, onChange: refreshDots });
-    ctrl.sScratch.onViewChange = wireResizeBar(scratchResizeBar, ctrl.sScratch);
+    ctrl.sScratch.onViewChange = function () { if (ctrl.sScratch.isInFocusModal()) syncFocusVpBar(); };
     ctrl.sWrong.onViewChange = wireResizeBar(wrongResizeBar, ctrl.sWrong);
     attachCanvasGestures(scratchStage, ctrl.sScratch);
     attachCanvasGestures(wrongStage, ctrl.sWrong);
@@ -2608,22 +2922,26 @@
       }, 220);
     });
 
-    /* OnePlus Stylo zero-friction hover/pen activation */
+    /* OnePlus Stylo activation on stage: used inside Focus Mode (outside Focus, PageInk covers entire page!) */
     function engagePenOnOverlay() {
       ctrl.sOverlay.mount();
       overlayHost.classList.add('ink-capture');
     }
-    stage.addEventListener('pointerenter', function (e) { if (e.pointerType === 'pen') engagePenOnOverlay(); });
+    stage.addEventListener('pointerenter', function (e) {
+      if (focusState.ctrl === ctrl && e.pointerType === 'pen') engagePenOnOverlay();
+    });
     stage.addEventListener('pointerdown', function (e) {
+      if (focusState.ctrl !== ctrl) return;
       if (e.target && e.target.closest && e.target.closest('.ink-mini-bar')) return;
       if (e.pointerType === 'pen') {
         engagePenOnOverlay();
         if (e.target !== ctrl.sOverlay.canvas) ctrl.sOverlay.startPointer(e);
-      } else if (e.pointerType === 'touch' && prefs.penOnly && !ctrl.overlayActive) {
+      } else if (e.pointerType === 'touch' && prefs.penOnly) {
         overlayHost.classList.remove('ink-capture');
       }
     }, true);
     stage.addEventListener('touchstart', function (e) {
+      if (focusState.ctrl !== ctrl) return;
       if (e.target && e.target.closest && e.target.closest('.ink-mini-bar')) return;
       if (e.touches && e.touches.length === 1 && e.touches[0].touchType === 'stylus') {
         engagePenOnOverlay();
@@ -2657,34 +2975,6 @@
     wirePadPen(wrongStage, ctrl.sWrong);
 
     /* Card toggle button handlers */
-    btnOverlay.addEventListener('click', function () {
-      ctrl.overlayActive = !ctrl.overlayActive;
-      btnOverlay.classList.toggle('is-active', ctrl.overlayActive);
-      stage.classList.toggle('annotating-active', ctrl.overlayActive);
-      if (ctrl.overlayActive) {
-        if (activeAnnotateCard && activeAnnotateCard !== ctrl) {
-          activeAnnotateCard.overlayActive = false;
-          activeAnnotateCard.btnOverlay.classList.remove('is-active');
-          activeAnnotateCard.stage.classList.remove('annotating-active');
-          activeAnnotateCard.overlayHost.classList.toggle('ink-capture', !prefs.penOnly);
-        }
-        activeAnnotateCard = ctrl;
-        ctrl.sOverlay.mount();
-        overlayHost.classList.add('ink-capture');
-        showToast('已进入题图批注模式（再次点击退出）');
-      } else {
-        if (activeAnnotateCard === ctrl) activeAnnotateCard = null;
-        overlayHost.classList.toggle('ink-capture', !prefs.penOnly);
-      }
-    });
-
-    function openScratch(open) {
-      scratchDrawer.classList.toggle('is-open', open);
-      btnScratch.classList.toggle('is-active', open);
-      if (open) requestAnimationFrame(function () { ctrl.sScratch.mount(); ctrl.sScratch.resizeIfNeeded(true); });
-    }
-    btnScratch.addEventListener('click', function () { openScratch(!scratchDrawer.classList.contains('is-open')); });
-
     function openWrongPanel(open) {
       wrongPanel.classList.toggle('is-open', open);
       btnWrongNote.classList.toggle('is-active', open);
@@ -2707,24 +2997,20 @@
       var btn = e.target.closest('button[data-act]');
       if (!btn) return;
       var act = btn.getAttribute('data-act');
-      if (act === 'undo') { ctrl.sOverlay.mount(); ctrl.sOverlay.undo(); }
-      else if (act === 'vis') {
+      if (act === 'undo') {
+        if (window.__lePageInk && window.__lePageInk.undoForCard(qid)) return;
+        ctrl.sOverlay.mount(); ctrl.sOverlay.undo();
+      } else if (act === 'vis') {
         var hidden = overlayHost.classList.toggle('ink-hidden');
+        if (window.__lePageInk) window.__lePageInk.setCardHidden(qid, hidden);
         btn.textContent = hidden ? '🙈' : '👁';
       } else if (act === 'clear') {
-        if (confirm('清空本题的题图批注笔迹吗？')) { ctrl.sOverlay.mount(); ctrl.sOverlay.clear(); }
+        if (confirm('清空本题的全部批注笔迹吗？')) {
+          if (window.__lePageInk) window.__lePageInk.clearCard(qid);
+          if (ctrl.sOverlay.hasStrokes()) { ctrl.sOverlay.mount(); ctrl.sOverlay.clear(); }
+          refreshDots();
+        }
       }
-    });
-
-    scratchDrawer.querySelector('.ink-sub-actions').addEventListener('click', function (e) {
-      var btn = e.target.closest('button[data-act]');
-      if (!btn) return;
-      var act = btn.getAttribute('data-act');
-      if (act === 'grid') cycleGridStyle();
-      else if (act === 'focus') openFocusStudio(ctrl);
-      else if (act === 'undo') { ctrl.sScratch.mount(); ctrl.sScratch.undo(); }
-      else if (act === 'clear') { if (confirm('清空本题草稿板全部笔迹吗？')) { ctrl.sScratch.mount(); ctrl.sScratch.clear(); } }
-      else if (act === 'close') openScratch(false);
     });
 
     wrongPanel.querySelector('.ink-sub-actions').addEventListener('click', function (e) {
@@ -2742,6 +3028,698 @@
   applyGridStyle();
   updateWrongStatsBar();
 
+  /* 10b. Full-Page Anchored Freehand Ink Engine (write anywhere on page without blocking scroll!) */
+  var pageInk = (function () {
+    var layer = document.createElement('div');
+    layer.className = 'page-ink-layer';
+    layer.id = 'le-page-ink-layer';
+    var baseCanvas = document.createElement('canvas');
+    baseCanvas.className = 'page-ink-canvas';
+    var liveCanvas = document.createElement('canvas');
+    liveCanvas.className = 'page-ink-live';
+    layer.appendChild(baseCanvas);
+    layer.appendChild(liveCanvas);
+    document.body.appendChild(layer);
+
+    var baseCtx = baseCanvas.getContext('2d', { alpha: true }) || baseCanvas.getContext('2d');
+    var liveCtx = liveCanvas.getContext('2d', { alpha: true }) || liveCanvas.getContext('2d');
+    var drawHelper = {
+      normalized: false,
+      kind: 'page',
+      toCanvasPt: function (pt) { return { x: pt[0], y: pt[1], p: pt[2] }; }
+    };
+
+    var anchors = {};      /* anchorId -> { strokes: [] } */
+    var hiddenCards = {};  /* qid -> true */
+    var undoStack = [];
+    var redoStack = [];
+    var vw = 0, vh = 0, dpr = 1;
+    var rafId = null;
+    var visible = true;
+
+    var INTERACTIVE_SEL =
+      'button, a, summary, input, textarea, select, label, ' +
+      '.ink-dock, .dock-popover, .focus-modal, .fig-lightbox, .ink-lasso-bar, ' +
+      '.ink-mini-bar, .wrong-note-panel, .sync-panel, .tab-bar, .filter-bar, ' +
+      '.card-toggles, .video-jump, .drawer > summary';
+
+    function isInteractive(target) {
+      return !!(target && target.closest && target.closest(INTERACTIVE_SEL));
+    }
+
+    function getAnchorElement(anchorId) {
+      if (anchorId === '__page__') return document.querySelector('header') || document.body;
+      var isAns = anchorId.slice(-4) === '@ans';
+      var qid = isAns ? anchorId.slice(0, -4) : anchorId;
+      var ctrl = cardCtrlMap[qid];
+      if (!ctrl || !ctrl.card) return null;
+      if (isAns) {
+        var ans = ctrl.card.querySelector('details.answer-box');
+        return (ans && ans.open) ? ans : null;
+      }
+      return ctrl.card;
+    }
+
+    function pickAnchorForPoint(clientX, clientY, target) {
+      var ansEl = target && target.closest ? target.closest('details.answer-box') : null;
+      if (ansEl && ansEl.open) {
+        var ansCard = ansEl.closest('.card[data-qid]');
+        if (ansCard) {
+          var aq = ansCard.getAttribute('data-qid');
+          var ar = ansEl.getBoundingClientRect();
+          if (ar.width > 0 && ar.height > 0) return { id: aq + '@ans', qid: aq, el: ansEl, rect: ar };
+        }
+      }
+      var best = null;
+      var bestDist = Infinity;
+      for (var i = 0; i < cards.length; i++) {
+        var c = cards[i];
+        var r = c.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (clientY >= r.top - 24 && clientY <= r.bottom + 24) {
+          return { id: c.getAttribute('data-qid'), qid: c.getAttribute('data-qid'), el: c, rect: r };
+        }
+        var distY = (clientY < r.top) ? (r.top - clientY) : (clientY - r.bottom);
+        if (distY < bestDist) {
+          bestDist = distY;
+          best = { id: c.getAttribute('data-qid'), qid: c.getAttribute('data-qid'), el: c, rect: r };
+        }
+      }
+      if (best && bestDist <= 180) return best;
+      var hdr = document.querySelector('header') || document.body;
+      return { id: '__page__', qid: null, el: hdr, rect: hdr.getBoundingClientRect() };
+    }
+
+    function ensureAnchor(anchorId) {
+      if (!anchors[anchorId]) anchors[anchorId] = { strokes: [] };
+      return anchors[anchorId];
+    }
+
+    function persistAnchor(anchorId) {
+      var a = anchors[anchorId];
+      var strokes = a ? a.strokes : [];
+      persistLayer(layerKey(anchorId, 'page'), {
+        strokes: strokes,
+        height: 0,
+        updatedAt: Date.now()
+      });
+      var qid = anchorId.slice(-4) === '@ans' ? anchorId.slice(0, -4) : anchorId;
+      if (cardCtrlMap[qid]) cardCtrlMap[qid].refreshDots();
+    }
+
+    function resizeCanvas() {
+      var nw = window.innerWidth;
+      var nh = window.innerHeight;
+      var ndpr = getDpr();
+      if (nw === vw && nh === vh && ndpr === dpr) return;
+      vw = nw; vh = nh; dpr = ndpr;
+      baseCanvas.width = Math.max(1, Math.round(nw * ndpr));
+      baseCanvas.height = Math.max(1, Math.round(nh * ndpr));
+      liveCanvas.width = baseCanvas.width;
+      liveCanvas.height = baseCanvas.height;
+      baseCtx.setTransform(ndpr, 0, 0, ndpr, 0, 0);
+      liveCtx.setTransform(ndpr, 0, 0, ndpr, 0, 0);
+    }
+
+    function clearLive() {
+      liveCtx.save();
+      liveCtx.setTransform(1, 0, 0, 1, 0, 0);
+      liveCtx.clearRect(0, 0, liveCanvas.width, liveCanvas.height);
+      liveCtx.restore();
+      liveCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function redrawAll() {
+      rafId = null;
+      if (!visible) return;
+      resizeCanvas();
+      baseCtx.save();
+      baseCtx.setTransform(1, 0, 0, 1, 0, 0);
+      baseCtx.clearRect(0, 0, baseCanvas.width, baseCanvas.height);
+      baseCtx.restore();
+      baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      var ids = Object.keys(anchors);
+      for (var i = 0; i < ids.length; i++) {
+        var aid = ids[i];
+        var a = anchors[aid];
+        if (!a || !a.strokes.length) continue;
+        var qid = aid.slice(-4) === '@ans' ? aid.slice(0, -4) : aid;
+        if (hiddenCards[qid]) continue;
+        var el = getAnchorElement(aid);
+        if (!el) continue;
+        var r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.bottom < -220 || r.top > vh + 220) continue;
+        for (var j = 0; j < a.strokes.length; j++) {
+          Surface.prototype.drawStroke.call(drawHelper, baseCtx, a.strokes[j], r.left, r.top);
+        }
+      }
+    }
+
+    function scheduleRedraw() {
+      if (!visible || rafId) return;
+      rafId = requestAnimationFrame(redrawAll);
+    }
+
+    function pushUndo(cmd) {
+      undoStack.push(cmd);
+      if (undoStack.length > 80) undoStack.shift();
+      redoStack = [];
+    }
+
+    function distPointToSeg(px, py, x1, y1, x2, y2) {
+      var dx = x2 - x1, dy = y2 - y1;
+      var lenSq = dx * dx + dy * dy;
+      if (lenSq < 1e-6) return Math.hypot(px - x1, py - y1);
+      var t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    var api = {
+      drawing: false,
+      activePointerId: null,
+      activeMode: null,
+      anchor: null,
+      currentStroke: null,
+      rawPts: [],
+      lastPt: null,
+      lastMid: null,
+      lastEraserPt: null,
+      shapeOrigin: null,
+      holdTimer: null,
+      snappedShape: null,
+      erasedSnapshots: null,
+
+      setVisible: function (show) {
+        visible = !!show;
+        layer.style.display = visible ? '' : 'none';
+        if (!visible) {
+          penHovering = false;
+          document.documentElement.classList.remove('le-pen-capturing');
+        }
+        if (visible) scheduleRedraw();
+      },
+
+      syncFromCache: function () {
+        var prefix = WORKBOOK_KEY + '::';
+        var suffix = '::page';
+        Object.keys(layerCache).forEach(function (k) {
+          if (k.indexOf(prefix) === 0 && k.slice(-suffix.length) === suffix) {
+            var aid = k.slice(prefix.length, -suffix.length);
+            var cached = layerCache[k];
+            if (cached && Array.isArray(cached.strokes) && cached.strokes.length) {
+              anchors[aid] = { strokes: cached.strokes };
+            }
+          }
+        });
+        Object.keys(cardCtrlMap).forEach(function (qid) { cardCtrlMap[qid].refreshDots(); });
+        scheduleRedraw();
+      },
+
+      cardHasStrokes: function (qid) {
+        var a1 = anchors[qid];
+        var a2 = anchors[qid + '@ans'];
+        return !!((a1 && a1.strokes.length) || (a2 && a2.strokes.length));
+      },
+
+      setCardHidden: function (qid, hide) {
+        if (hide) hiddenCards[qid] = true;
+        else delete hiddenCards[qid];
+        scheduleRedraw();
+      },
+
+      clearCard: function (qid) {
+        var snaps = {};
+        var changed = false;
+        [qid, qid + '@ans'].forEach(function (aid) {
+          if (anchors[aid] && anchors[aid].strokes.length) {
+            snaps[aid] = { before: anchors[aid].strokes.map(cloneStroke), after: [] };
+            anchors[aid].strokes = [];
+            persistAnchor(aid);
+            changed = true;
+          }
+        });
+        if (changed) {
+          pushUndo({ op: 'multi', map: snaps });
+          scheduleRedraw();
+        }
+      },
+
+      undoForCard: function (qid) {
+        for (var i = undoStack.length - 1; i >= 0; i--) {
+          var cmd = undoStack[i];
+          var hit = (cmd.anchorId && (cmd.anchorId === qid || cmd.anchorId === qid + '@ans')) ||
+            (cmd.map && (cmd.map[qid] || cmd.map[qid + '@ans']));
+          if (hit) {
+            if (i === undoStack.length - 1) return api.undo();
+            break;
+          }
+        }
+        return false;
+      },
+
+      redrawAll: function () { redrawAll(); },
+
+      scheduleRedraw: scheduleRedraw,
+
+      undo: function () {
+        if (!undoStack.length) return false;
+        var cmd = undoStack.pop();
+        redoStack.push(cmd);
+        if (cmd.op === 'add') {
+          var a = anchors[cmd.anchorId];
+          if (a) {
+            var idx = a.strokes.lastIndexOf(cmd.stroke);
+            if (idx !== -1) a.strokes.splice(idx, 1);
+            persistAnchor(cmd.anchorId);
+          }
+        } else if (cmd.op === 'multi') {
+          Object.keys(cmd.map).forEach(function (aid) {
+            ensureAnchor(aid).strokes = cmd.map[aid].before.map(cloneStroke);
+            persistAnchor(aid);
+          });
+        }
+        redrawAll();
+        return true;
+      },
+
+      redo: function () {
+        if (!redoStack.length) return false;
+        var cmd = redoStack.pop();
+        undoStack.push(cmd);
+        if (cmd.op === 'add') {
+          ensureAnchor(cmd.anchorId).strokes.push(cmd.stroke);
+          persistAnchor(cmd.anchorId);
+        } else if (cmd.op === 'multi') {
+          Object.keys(cmd.map).forEach(function (aid) {
+            ensureAnchor(aid).strokes = cmd.map[aid].after.map(cloneStroke);
+            persistAnchor(aid);
+          });
+        }
+        redrawAll();
+        return true;
+      },
+
+      eraseAt: function (cx, cy) {
+        var radius = (prefs.eraser.mode === 'pixel') ? 16 : 18;
+        var changed = false;
+        var ids = Object.keys(anchors);
+        for (var i = 0; i < ids.length; i++) {
+          var aid = ids[i];
+          var a = anchors[aid];
+          if (!a || !a.strokes.length) continue;
+          var qid = aid.slice(-4) === '@ans' ? aid.slice(0, -4) : aid;
+          if (hiddenCards[qid]) continue;
+          var el = getAnchorElement(aid);
+          if (!el) continue;
+          var r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          if (r.bottom < -220 || r.top > vh + 220) continue;
+          var lx = cx - r.left, ly = cy - r.top;
+          var next = [];
+          var hitAnchor = false;
+          for (var j = 0; j < a.strokes.length; j++) {
+            var s = a.strokes[j];
+            if (prefs.eraser.hlOnly && s.t !== 'hl') { next.push(s); continue; }
+            var pts = s.p;
+            var hit = false;
+            if (pts.length === 1) {
+              hit = Math.hypot(pts[0][0] - lx, pts[0][1] - ly) <= radius + (s.w || 2);
+            } else {
+              for (var k = 1; k < pts.length; k++) {
+                if (distPointToSeg(lx, ly, pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]) <= radius + (s.w || 2)) {
+                  hit = true; break;
+                }
+              }
+            }
+            if (hit) {
+              if (!api.erasedSnapshots[aid]) {
+                api.erasedSnapshots[aid] = { before: a.strokes.map(cloneStroke), after: null };
+              }
+              hitAnchor = true;
+              changed = true;
+            } else {
+              next.push(s);
+            }
+          }
+          if (hitAnchor) {
+            a.strokes = next;
+            api.erasedSnapshots[aid].after = next.map(cloneStroke);
+            persistAnchor(aid);
+          }
+        }
+        /* Also erase any legacy ::overlay strokes directly under eraser tip */
+        for (var cIdx = 0; cIdx < cards.length; cIdx++) {
+          var c = cards[cIdx];
+          var q = c.getAttribute('data-qid');
+          var ctrl = cardCtrlMap[q];
+          if (!ctrl || !ctrl.sOverlay.hasStrokes()) continue;
+          var sr = ctrl.stage.getBoundingClientRect();
+          if (cx >= sr.left - 18 && cx <= sr.right + 18 && cy >= sr.top - 18 && cy <= sr.bottom + 18) {
+            ctrl.sOverlay.mount();
+            var ox = (cx - sr.left) * (ctrl.sOverlay.w / Math.max(1, sr.width));
+            var oy = (cy - sr.top) * (ctrl.sOverlay.h / Math.max(1, sr.height));
+            var oBefore = ctrl.sOverlay.strokes.length;
+            ctrl.sOverlay.strokes = ctrl.sOverlay.strokes.filter(function (st) {
+              if (prefs.eraser.hlOnly && st.t !== 'hl') return true;
+              for (var m = 0; m < st.p.length; m++) {
+                var sp = ctrl.sOverlay.toCanvasPt(st.p[m], st);
+                if (Math.hypot(sp.x - ox, sp.y - oy) <= 18) return false;
+              }
+              return true;
+            });
+            if (ctrl.sOverlay.strokes.length !== oBefore) {
+              ctrl.sOverlay.redrawAll();
+              ctrl.sOverlay.commitSave();
+            }
+          }
+        }
+        if (changed) redrawAll();
+      },
+
+      startPointer: function (e) {
+        if (!visible || focusState.ctrl) return;
+        resizeCanvas();
+        closePopover();
+        api.drawing = true;
+        api.activePointerId = e.pointerId;
+        lastActiveSurface = api;
+        api.snappedShape = null;
+        clearTimeout(api.holdTimer);
+
+        var cx = e.clientX, cy = e.clientY;
+        var p = (typeof e.pressure === 'number' && e.pressure > 0 && e.pressure <= 1) ? e.pressure : 0.5;
+        var isPenEraser = (e.pointerType === 'pen' && ((e.buttons & 32) || e.button === 5));
+        var tool = isPenEraser ? 'eraser' : prefs.tool;
+        if (tool === 'lasso') tool = 'pen';
+
+        if (tool === 'eraser') {
+          api.activeMode = 'eraser';
+          api.erasedSnapshots = {};
+          api.lastEraserPt = { x: cx, y: cy };
+          api.eraseAt(cx, cy);
+          return;
+        }
+
+        api.anchor = pickAnchorForPoint(cx, cy, e.target);
+        var lx = Math.round((cx - api.anchor.rect.left) * 10) / 10;
+        var ly = Math.round((cy - api.anchor.rect.top) * 10) / 10;
+
+        if (tool === 'shape') {
+          api.activeMode = 'shape';
+          api.shapeOrigin = { cx: cx, cy: cy, lx: lx, ly: ly };
+          api.currentStroke = null;
+          return;
+        }
+
+        api.activeMode = (tool === 'hl') ? 'hl' : 'pen';
+        var slot = currentSlot();
+        var col = (tool === 'hl') ? prefs.hl.color : slot.color;
+        var width = (tool === 'hl') ? prefs.hl.width : slot.width;
+        api.currentStroke = {
+          v: 2,
+          t: api.activeMode,
+          c: col,
+          w: width,
+          p: [[lx, ly, Math.round(p * 100) / 100]]
+        };
+        api.rawPts = [{ x: cx, y: cy, lx: lx, ly: ly }];
+        api.lastPt = { x: cx, y: cy };
+        api.lastMid = { x: cx, y: cy };
+
+        clearLive();
+        if (api.activeMode === 'pen') {
+          liveCtx.save();
+          liveCtx.fillStyle = resolveStrokeColor(col, 'page');
+          liveCtx.beginPath();
+          liveCtx.arc(cx, cy, Math.max(0.7, width * 0.5), 0, Math.PI * 2);
+          liveCtx.fill();
+          liveCtx.restore();
+        }
+      },
+
+      movePointer: function (e) {
+        if (!api.drawing || e.pointerId !== api.activePointerId) return;
+        e.preventDefault();
+        var evts = (e.getCoalescedEvents && api.activeMode === 'pen') ? e.getCoalescedEvents() : [e];
+        if (!evts || !evts.length) evts = [e];
+
+        if (api.activeMode === 'eraser') {
+          api.eraseAt(e.clientX, e.clientY);
+          clearLive();
+          liveCtx.save();
+          liveCtx.strokeStyle = 'rgba(180, 35, 24, 0.72)';
+          liveCtx.lineWidth = 1.6;
+          liveCtx.beginPath();
+          liveCtx.arc(e.clientX, e.clientY, 16, 0, Math.PI * 2);
+          liveCtx.stroke();
+          liveCtx.restore();
+          return;
+        }
+
+        if (api.activeMode === 'shape') {
+          var o = api.shapeOrigin;
+          var rx = e.clientX - api.anchor.rect.left;
+          var ry = e.clientY - api.anchor.rect.top;
+          var kind = prefs.shape.kind || 'line';
+          var ptsLocal = null;
+          if (kind === 'line' || kind === 'dashed') {
+            var se = snapAngleEndpoint(o.lx, o.ly, rx, ry);
+            ptsLocal = [{ x: o.lx, y: o.ly }, { x: se.x, y: se.y }];
+          } else if (kind === 'arrow') {
+            var ae = snapAngleEndpoint(o.lx, o.ly, rx, ry);
+            ptsLocal = buildArrowPoints(o.lx, o.ly, ae.x, ae.y);
+          } else if (kind === 'rect') {
+            ptsLocal = buildRectPoints(o.lx, o.ly, rx, ry);
+          } else if (kind === 'circle') {
+            var scx = (o.lx + rx) * 0.5, scy = (o.ly + ry) * 0.5;
+            ptsLocal = buildEllipsePoints(scx, scy, Math.max(4, Math.abs(rx - o.lx) * 0.5), Math.max(4, Math.abs(ry - o.ly) * 0.5), 44);
+          } else {
+            ptsLocal = [{ x: o.lx, y: o.ly }, { x: rx, y: ry }];
+          }
+          var slotS = currentSlot();
+          api.currentStroke = {
+            v: 2, t: 'pen', c: slotS.color, w: slotS.width,
+            geom: true, dashed: (kind === 'dashed'),
+            p: ptsLocal.map(function (pt) { return [Math.round(pt.x * 10) / 10, Math.round(pt.y * 10) / 10, 0.55]; })
+          };
+          clearLive();
+          Surface.prototype.drawStroke.call(drawHelper, liveCtx, api.currentStroke, api.anchor.rect.left, api.anchor.rect.top);
+          return;
+        }
+
+        for (var i = 0; i < evts.length; i++) {
+          var ce = evts[i];
+          var cx = ce.clientX, cy = ce.clientY;
+          if (Math.hypot(cx - api.lastPt.x, cy - api.lastPt.y) < 1.1) continue;
+          var p = (typeof ce.pressure === 'number' && ce.pressure > 0 && ce.pressure <= 1) ? ce.pressure : 0.5;
+          var lx = Math.round((cx - api.anchor.rect.left) * 10) / 10;
+          var ly = Math.round((cy - api.anchor.rect.top) * 10) / 10;
+          api.currentStroke.p.push([lx, ly, Math.round(p * 100) / 100]);
+          api.rawPts.push({ x: cx, y: cy, lx: lx, ly: ly });
+
+          if (api.activeMode === 'hl') {
+            clearLive();
+            Surface.prototype.drawStroke.call(drawHelper, liveCtx, api.currentStroke, api.anchor.rect.left, api.anchor.rect.top);
+          } else {
+            var midX = (api.lastPt.x + cx) * 0.5;
+            var midY = (api.lastPt.y + cy) * 0.5;
+            liveCtx.save();
+            liveCtx.lineCap = 'round';
+            liveCtx.lineJoin = 'round';
+            liveCtx.strokeStyle = resolveStrokeColor(api.currentStroke.c, 'page');
+            liveCtx.lineWidth = Math.max(1.0, api.currentStroke.w);
+            liveCtx.beginPath();
+            liveCtx.moveTo(api.lastMid.x, api.lastMid.y);
+            liveCtx.quadraticCurveTo(api.lastPt.x, api.lastPt.y, midX, midY);
+            liveCtx.stroke();
+            liveCtx.restore();
+            api.lastMid = { x: midX, y: midY };
+          }
+          api.lastPt = { x: cx, y: cy };
+        }
+      },
+
+      endPointer: function (e) {
+        if (!api.drawing || (e && e.pointerId !== api.activePointerId)) return;
+        api.drawing = false;
+        api.activePointerId = null;
+        clearTimeout(api.holdTimer);
+        var mode = api.activeMode;
+        api.activeMode = null;
+        clearLive();
+
+        if (mode === 'eraser') {
+          if (api.erasedSnapshots && Object.keys(api.erasedSnapshots).length) {
+            pushUndo({ op: 'multi', map: api.erasedSnapshots });
+          }
+          api.erasedSnapshots = null;
+          if (prefs.eraser.autoReturn && prefs.tool === 'eraser') {
+            prefs.tool = prevDrawTool || 'pen';
+            savePrefs(); syncDockUI();
+          }
+          return;
+        }
+
+        var committed = api.currentStroke;
+        var anc = api.anchor;
+        api.currentStroke = null;
+        api.anchor = null;
+        if (!committed || !anc || !committed.p || !committed.p.length) return;
+
+        if (mode === 'hl' && prefs.hl.straightLine && api.rawPts.length >= 3) {
+          var hs = api.rawPts[0], he = api.rawPts[api.rawPts.length - 1];
+          if (Math.hypot(he.lx - hs.lx, he.ly - hs.ly) > 22) {
+            var sn = snapAngleEndpoint(hs.lx, hs.ly, he.lx, he.ly);
+            committed.geom = true;
+            committed.p = [
+              [Math.round(hs.lx * 10) / 10, Math.round(hs.ly * 10) / 10, 0.5],
+              [Math.round(sn.x * 10) / 10, Math.round(sn.y * 10) / 10, 0.5]
+            ];
+          }
+        }
+
+        ensureAnchor(anc.id).strokes.push(committed);
+        pushUndo({ op: 'add', anchorId: anc.id, stroke: committed });
+        persistAnchor(anc.id);
+        redrawAll();
+        if (penHovering) setPenHoverCapture(true);
+      },
+
+      cancelActive: function () {
+        if (!api.drawing) return;
+        api.drawing = false;
+        api.activePointerId = null;
+        api.activeMode = null;
+        api.currentStroke = null;
+        api.anchor = null;
+        clearLive();
+      },
+
+      insertEngineeringStamp: function (st) {
+        var cx = window.innerWidth * 0.5;
+        var cy = window.innerHeight * 0.45;
+        var anc = pickAnchorForPoint(cx, cy, document.body);
+        var ox = Math.round((cx - anc.rect.left) * 10) / 10;
+        var oy = Math.round((cy - anc.rect.top) * 10) / 10;
+        var slot = currentSlot();
+        var stroke = { v: 2, t: 'pen', c: slot.color, w: slot.width, geom: true, p: [[ox - 40, oy, 0.5], [ox + 40, oy, 0.5]] };
+        ensureAnchor(anc.id).strokes.push(stroke);
+        pushUndo({ op: 'add', anchorId: anc.id, stroke: stroke });
+        persistAnchor(anc.id);
+        redrawAll();
+        showToast('已插入图元到当前页面');
+      }
+    };
+
+    /* Global capture listeners: triple-lock against Android WebView scroll during Stylo writing,
+       while keeping 100% native 120Hz finger scrolling! */
+    var penHovering = false;
+    var penHoverTimer = null;
+
+    function setPenHoverCapture(active) {
+      penHovering = !!active;
+      document.documentElement.classList.toggle('le-pen-capturing', penHovering);
+      clearTimeout(penHoverTimer);
+      if (penHovering) {
+        penHoverTimer = setTimeout(function () {
+          if (!api.drawing) {
+            penHovering = false;
+            document.documentElement.classList.remove('le-pen-capturing');
+          }
+        }, 450);
+      }
+    }
+
+    function handlePenHover(e) {
+      if (e.pointerType !== 'pen') return;
+      if (!visible || focusState.ctrl) {
+        if (penHovering) setPenHoverCapture(false);
+        return;
+      }
+      if (api.drawing) return;
+      if (isInteractive(e.target)) {
+        if (penHovering) setPenHoverCapture(false);
+      } else {
+        setPenHoverCapture(true);
+      }
+    }
+    window.addEventListener('pointerover', handlePenHover, true);
+    window.addEventListener('pointermove', handlePenHover, true);
+    window.addEventListener('pointerout', function (e) {
+      if (e.pointerType === 'pen' && !api.drawing && (!e.relatedTarget || e.relatedTarget === document.documentElement)) {
+        setPenHoverCapture(false);
+      }
+    }, true);
+    document.addEventListener('pointerleave', function (e) {
+      if (e.pointerType === 'pen' && !api.drawing) setPenHoverCapture(false);
+    });
+
+    window.addEventListener('pointerdown', function (e) {
+      if (!visible || focusState.ctrl) return;
+      /* Finger touch in penOnly mode: immediately release pen hover capture so 120Hz native scroll is untouched */
+      if (e.pointerType === 'touch' && prefs.penOnly) {
+        if (penHovering) setPenHoverCapture(false);
+        return;
+      }
+      if (isInteractive(e.target)) {
+        if (e.pointerType === 'pen' && penHovering) setPenHoverCapture(false);
+        return;
+      }
+      var accept = (e.pointerType === 'pen') ||
+        (e.pointerType === 'mouse' && e.button === 0 && !prefs.penOnly) ||
+        (e.pointerType === 'touch' && !prefs.penOnly);
+      if (!accept) return;
+      if (e.pointerType === 'pen') setPenHoverCapture(true);
+      e.preventDefault();
+      api.startPointer(e);
+    }, true);
+
+    window.addEventListener('touchstart', function (e) {
+      if (!visible || focusState.ctrl) return;
+      if (e.touches.length >= 2) {
+        api.cancelActive();
+        return;
+      }
+      if (isInteractive(e.target)) return;
+      var t0 = e.touches[0];
+      if (api.drawing || penHovering || (t0 && t0.touchType === 'stylus')) {
+        e.preventDefault();
+      } else if (!prefs.penOnly && e.touches.length === 1) {
+        e.preventDefault();
+      }
+    }, { passive: false, capture: true });
+
+    window.addEventListener('touchmove', function (e) {
+      if (!visible || focusState.ctrl) return;
+      if (e.touches.length >= 2) {
+        if (api.drawing && !penHovering) api.cancelActive();
+        return;
+      }
+      if (api.drawing || penHovering) {
+        e.preventDefault();
+      }
+    }, { passive: false, capture: true });
+
+    window.addEventListener('scroll', scheduleRedraw, { passive: true });
+    window.addEventListener('resize', function () { resizeCanvas(); scheduleRedraw(); });
+    document.addEventListener('toggle', function () { scheduleRedraw(); }, true);
+    document.addEventListener('change', function (e) {
+      if (e.target && (e.target.name === 'path' || e.target.type === 'radio' || e.target.classList.contains('done-check') || e.target.classList.contains('wrong-check'))) {
+        requestAnimationFrame(scheduleRedraw);
+      }
+    }, true);
+    document.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.filter-btn, .tab-label, summary')) {
+        requestAnimationFrame(scheduleRedraw);
+      }
+    }, true);
+
+    return api;
+  })();
+  window.__lePageInk = pageInk;
+
   /* 11. Lazy IntersectionObserver Canvas Hydration */
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (entries) {
@@ -2751,10 +3729,9 @@
         if (!ctrl || focusState.ctrl === ctrl) return;
         if (entry.isIntersecting) {
           if (ctrl.sOverlay.hasStrokes()) ctrl.sOverlay.mount();
-          if (ctrl.scratchDrawer.classList.contains('is-open')) ctrl.sScratch.mount();
           if (ctrl.wrongPanel.classList.contains('is-open')) ctrl.sWrong.mount();
         } else {
-          if (!ctrl.overlayActive) ctrl.sOverlay.unmount();
+          ctrl.sOverlay.unmount();
           ctrl.sScratch.unmount();
           ctrl.sWrong.unmount();
         }
@@ -2764,6 +3741,7 @@
   }
 
   loadAllWorkbookLayers(function () {
+    if (window.__lePageInk) window.__lePageInk.syncFromCache();
     Object.keys(cardCtrlMap).forEach(function (qid) {
       var ctrl = cardCtrlMap[qid];
       ctrl.sOverlay.syncFromCache();
@@ -2794,14 +3772,14 @@
 
   /* 12. Flagship Draggable Magnet Studio Dock + Contextual Tool Popover */
   var dock = document.createElement('div');
-  dock.className = 'ink-dock' + (prefs.collapsed ? ' collapsed' : '');
+  dock.className = 'ink-dock' + (prefs.dockOrient === 'vertical' ? ' vertical' : '') + (prefs.collapsed ? ' collapsed' : '');
   dock.setAttribute('role', 'toolbar');
   dock.setAttribute('aria-label', '旗舰手写笔工具栏');
 
   dock.innerHTML =
     '<button type="button" class="ink-dock-fab" title="展开旗舰手写笔盒">🖋️</button>' +
     '<div class="dock-body">' +
-      '<span class="dock-grip" title="按住拖动笔盒停靠位置">⋮⋮</span>' +
+      '<span class="dock-grip" title="按住拖动笔盒（拖至左右贴边自动竖放，拖至上下贴边自动横放）">⋮⋮</span>' +
       '<button type="button" class="pen-slot-btn" data-slot="0" title="笔槽 1（再次点击调颜色/粗细）"><i class="pen-slot-nib"></i><span class="pen-slot-tag"></span></button>' +
       '<button type="button" class="pen-slot-btn" data-slot="1" title="笔槽 2（再次点击调颜色/粗细）"><i class="pen-slot-nib"></i><span class="pen-slot-tag"></span></button>' +
       '<button type="button" class="pen-slot-btn" data-slot="2" title="笔槽 3（再次点击调颜色/粗细）"><i class="pen-slot-nib"></i><span class="pen-slot-tag"></span></button>' +
@@ -2814,6 +3792,7 @@
       '<button type="button" class="dock-btn" data-act="redo" title="重做（支持三指轻点）">↪</button>' +
       '<button type="button" class="dock-btn" data-act="mode" title="切换仅笔写防误触 / 手指鼠标可写"></button>' +
       '<button type="button" class="dock-btn" data-act="theme" title="切换日间暖纸 / 夜间护眼暗色"></button>' +
+      '<button type="button" class="dock-btn" data-act="orient" title="切换笔盒横放 / 竖放"></button>' +
       '<button type="button" class="dock-btn" data-act="collapse" title="收起笔盒">✕</button>' +
     '</div>';
   document.body.appendChild(dock);
@@ -2830,15 +3809,28 @@
 
   function positionPopover() {
     var dr = dock.getBoundingClientRect();
-    var pw = 288;
+    var pw = Math.min(288, window.innerWidth - 24);
+    var ph = popover.offsetHeight || 280;
+    if (prefs.dockOrient === 'vertical') {
+      var spaceLeft = dr.left;
+      var spaceRight = window.innerWidth - dr.right;
+      var leftV = (spaceLeft >= spaceRight)
+        ? Math.max(10, dr.left - pw - 10)
+        : Math.min(window.innerWidth - pw - 10, dr.right + 10);
+      var topV = Math.max(12, Math.min(window.innerHeight - ph - 12, dr.top + dr.height * 0.5 - ph * 0.5));
+      popover.style.left = leftV + 'px';
+      popover.style.top = topV + 'px';
+      popover.style.bottom = 'auto';
+      return;
+    }
     var left = Math.max(12, Math.min(window.innerWidth - pw - 12, dr.left + dr.width * 0.5 - pw * 0.5));
     popover.style.left = left + 'px';
-    if (dr.top > 310) {
+    if (dr.top > ph + 20) {
       popover.style.top = 'auto';
       popover.style.bottom = (window.innerHeight - dr.top + 10) + 'px';
     } else {
       popover.style.bottom = 'auto';
-      popover.style.top = (dr.bottom + 10) + 'px';
+      popover.style.top = Math.min(window.innerHeight - ph - 12, dr.bottom + 10) + 'px';
     }
   }
 
@@ -2895,8 +3887,8 @@
           '<button type="button" class="pop-seg" data-stamp="gnd">⚡ 电源/接地</button>' +
         '</div>';
     }
-    positionPopover();
     popover.classList.add('open');
+    positionPopover();
   }
 
   popover.addEventListener('click', function (e) {
@@ -2918,19 +3910,11 @@
     } else if (btn.hasAttribute('data-stamp')) {
       var st = btn.getAttribute('data-stamp');
       var targetSurf = lastActiveSurface || (focusState.ctrl && focusState.ctrl.sScratch);
-      if (!targetSurf) {
-        /* Find first open scratchpad or visible card's scratchpad */
-        var openDr = document.querySelector('.ink-scratch-drawer.is-open');
-        if (openDr) {
-          var cq = openDr.closest('.card').getAttribute('data-qid');
-          targetSurf = cardCtrlMap[cq].sScratch;
-        }
-      }
       if (targetSurf) {
         targetSurf.insertEngineeringStamp(st);
         closePopover();
       } else {
-        showToast('请先点开任意一题的「📝 草稿」或在画板上点一下再插入图元');
+        showToast('请先进入「⛶ 专注」或在题目画板上落笔后再插入图元');
       }
     }
   });
@@ -2961,7 +3945,7 @@
     if (openPopKind && !popover.contains(e.target) && !dock.contains(e.target)) closePopover();
   });
 
-  /* Draggable dock grip */
+  /* Draggable dock grip + magnetic edge-snap horizontal/vertical switching */
   function clampDockToViewport() {
     if (!prefs.dockPos) return;
     var r = dock.getBoundingClientRect();
@@ -2971,20 +3955,39 @@
     dock.style.top = top + 'px';
     dock.style.right = 'auto';
     dock.style.bottom = 'auto';
+    prefs.dockPos = { left: Math.round(left), top: Math.round(top) };
   }
   if (prefs.dockPos) requestAnimationFrame(clampDockToViewport);
 
   var grip = dock.querySelector('.dock-grip');
+  var dockFab = dock.querySelector('.ink-dock-fab');
   var dragDock = null;
-  grip.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
+  var suppressFabClick = false;
+
+  function startDockDrag(handleEl, isFab, e) {
+    if (e.button && e.button !== 0) return;
+    if (!isFab) e.preventDefault();
     closePopover();
     var r = dock.getBoundingClientRect();
-    dragDock = { id: e.pointerId, ox: e.clientX - r.left, oy: e.clientY - r.top };
-    try { grip.setPointerCapture(e.pointerId); } catch (err) {}
-  });
-  grip.addEventListener('pointermove', function (e) {
+    dragDock = {
+      id: e.pointerId,
+      isFab: isFab,
+      ox: e.clientX - r.left,
+      oy: e.clientY - r.top,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false
+    };
+    try { handleEl.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+
+  function moveDockDrag(e) {
     if (!dragDock || e.pointerId !== dragDock.id) return;
+    if (!dragDock.moved) {
+      if (Math.hypot(e.clientX - dragDock.startX, e.clientY - dragDock.startY) <= 6) return;
+      dragDock.moved = true;
+    }
+    e.preventDefault();
     var r = dock.getBoundingClientRect();
     var left = Math.max(8, Math.min(window.innerWidth - r.width - 8, e.clientX - dragDock.ox));
     var top = Math.max(8, Math.min(window.innerHeight - r.height - 8, e.clientY - dragDock.oy));
@@ -2993,12 +3996,69 @@
     dock.style.right = 'auto';
     dock.style.bottom = 'auto';
     prefs.dockPos = { left: Math.round(left), top: Math.round(top) };
-  });
-  grip.addEventListener('pointerup', function (e) {
-    if (dragDock && e.pointerId === dragDock.id) { dragDock = null; savePrefs(); }
-  });
+  }
+
+  function finishDockDrag(e) {
+    if (!dragDock || e.pointerId !== dragDock.id) return;
+    var didMove = dragDock.moved;
+    var wasFab = dragDock.isFab;
+    dragDock = null;
+    if (wasFab) {
+      if (didMove) {
+        suppressFabClick = true;
+        setTimeout(function () { suppressFabClick = false; }, 260);
+        clampDockToViewport();
+        savePrefs();
+      }
+      return;
+    }
+    if (didMove) {
+      var r = dock.getBoundingClientRect();
+      var distLeft = r.left;
+      var distRight = window.innerWidth - r.right;
+      var distTop = r.top;
+      var distBottom = window.innerHeight - r.bottom;
+      var minH = Math.min(distLeft, distRight);
+      var minV = Math.min(distTop, distBottom);
+      var snapThreshold = 34;
+      if (minH <= snapThreshold && minH < minV) {
+        prefs.dockOrient = 'vertical';
+        dock.classList.add('vertical');
+        syncDockUI();
+        var nr = dock.getBoundingClientRect();
+        var snapLeft = (distLeft <= distRight) ? 10 : Math.max(8, window.innerWidth - nr.width - 10);
+        var snapTop = Math.max(10, Math.min(window.innerHeight - nr.height - 10, r.top));
+        prefs.dockPos = { left: Math.round(snapLeft), top: Math.round(snapTop) };
+        clampDockToViewport();
+      } else if (minV <= snapThreshold && minV <= minH) {
+        prefs.dockOrient = 'horizontal';
+        dock.classList.remove('vertical');
+        syncDockUI();
+        var hr = dock.getBoundingClientRect();
+        var snapTopH = (distTop <= distBottom) ? 10 : Math.max(8, window.innerHeight - hr.height - 10);
+        var snapLeftH = Math.max(10, Math.min(window.innerWidth - hr.width - 10, r.left));
+        prefs.dockPos = { left: Math.round(snapLeftH), top: Math.round(snapTopH) };
+        clampDockToViewport();
+      } else {
+        clampDockToViewport();
+      }
+    }
+    savePrefs();
+  }
+
+  grip.addEventListener('pointerdown', function (e) { startDockDrag(grip, false, e); });
+  grip.addEventListener('pointermove', moveDockDrag);
+  grip.addEventListener('pointerup', finishDockDrag);
+  grip.addEventListener('pointercancel', finishDockDrag);
+
+  dockFab.addEventListener('pointerdown', function (e) { startDockDrag(dockFab, true, e); });
+  dockFab.addEventListener('pointermove', moveDockDrag);
+  dockFab.addEventListener('pointerup', finishDockDrag);
+  dockFab.addEventListener('pointercancel', finishDockDrag);
 
   function syncDockUI() {
+    var isVertical = (prefs.dockOrient === 'vertical');
+    dock.classList.toggle('vertical', isVertical);
     dock.querySelectorAll('.pen-slot-btn').forEach(function (b) {
       var idx = parseInt(b.getAttribute('data-slot'), 10);
       var sl = prefs.slots[idx];
@@ -3018,15 +4078,27 @@
     if (hlBtn) hlBtn.style.borderBottom = '3px solid ' + prefs.hl.color;
     var modeBtn = dock.querySelector('[data-act="mode"]');
     if (modeBtn) {
-      modeBtn.textContent = prefs.penOnly ? '🖊️ 仅笔' : '👆 触控';
+      modeBtn.textContent = isVertical
+        ? (prefs.penOnly ? '🖊️' : '👆')
+        : (prefs.penOnly ? '🖊️ 仅笔' : '👆 触控');
       modeBtn.className = 'dock-btn ' + (prefs.penOnly ? 'mode-pen' : 'mode-all');
     }
     var themeBtn = dock.querySelector('[data-act="theme"]');
     if (themeBtn) themeBtn.textContent = prefs.dark ? '☀️' : '🌙';
+    var orientBtn = dock.querySelector('[data-act="orient"]');
+    if (orientBtn) {
+      orientBtn.textContent = isVertical ? '⇔' : '⇕';
+      orientBtn.title = isVertical ? '切换笔盒横放' : '切换笔盒竖放';
+    }
     updateCaptureClasses();
   }
 
-  dock.querySelector('.ink-dock-fab').addEventListener('click', function () {
+  dockFab.addEventListener('click', function (e) {
+    if (suppressFabClick) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     prefs.collapsed = false;
     dock.classList.remove('collapsed');
     savePrefs();
@@ -3073,7 +4145,21 @@
         else document.documentElement.removeAttribute('data-theme');
         savePrefs(); syncDockUI();
         Object.keys(surfaces).forEach(function (k) { if (surfaces[k].canvas) surfaces[k].redrawAll(); });
+        if (window.__lePageInk) window.__lePageInk.redrawAll();
         requestAnimationFrame(function () { document.documentElement.classList.remove('theme-switching'); });
+      } else if (act === 'orient') {
+        var prevRect = dock.getBoundingClientRect();
+        prefs.dockOrient = (prefs.dockOrient === 'vertical') ? 'horizontal' : 'vertical';
+        syncDockUI();
+        var nextRect = dock.getBoundingClientRect();
+        if (prefs.dockPos) {
+          var nextLeft = Math.max(8, Math.min(window.innerWidth - nextRect.width - 8, prevRect.left));
+          var nextTop = Math.max(8, Math.min(window.innerHeight - nextRect.height - 8, prevRect.top));
+          prefs.dockPos = { left: Math.round(nextLeft), top: Math.round(nextTop) };
+          clampDockToViewport();
+        }
+        savePrefs();
+        showToast(prefs.dockOrient === 'vertical' ? '笔盒已切换为竖放' : '笔盒已切换为横放');
       } else if (act === 'collapse') {
         prefs.collapsed = true;
         dock.classList.add('collapsed');
